@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "913718925067",
+    "project_id": "personal-hub-d320e",
+    "storage_bucket": "personal-hub-d320e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:913718925067:android:3db26ece6f247506f4b40e",
+        "android_client_info": {
+          "package_name": "com.savan.personal_hub"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "913718925067-9cubnj2t0hmueep4l9g74e99ol2538bo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDl7Ojdmi31v3Co_ENR6sxNge1565UHmXA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "913718925067-9cubnj2t0hmueep4l9g74e99ol2538bo.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,9 +1,16 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:personal_hub/features/friends/presentation/screens/friends_tab_view.dart';
+import 'package:personal_hub/features/habits/presentation/screens/habit_form_screen.dart';
+import 'package:personal_hub/features/money/presentation/screens/money_screen.dart';
+import 'package:personal_hub/features/money/presentation/screens/transaction_form_screen.dart';
+import 'package:personal_hub/features/notes/presentation/screens/note_editor_screen.dart';
+import 'package:personal_hub/features/reminders/presentation/screens/reminder_form_screen.dart';
 
-/// Bottom navigation shell holding the 5 main tabs and a contextual FAB.
-/// Uses GoRouter's [StatefulNavigationShell] so each tab keeps its own back stack.
-class MainShell extends StatelessWidget {
+/// Bottom navigation shell holding the 5 main tabs and a contextual FAB
+/// that opens each tab's real create form/dialog.
+class MainShell extends ConsumerWidget {
   const MainShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
@@ -20,7 +27,7 @@ class MainShell extends StatelessWidget {
       label: 'Money',
       icon: Icons.account_balance_wallet_outlined,
       activeIcon: Icons.account_balance_wallet_rounded,
-      fabTooltip: 'Add transaction',
+      fabTooltip: 'Add',
     ),
     _TabMeta(
       label: 'Notes',
@@ -36,37 +43,46 @@ class MainShell extends StatelessWidget {
     ),
   ];
 
-  void _onFabPressed(BuildContext context, int index) {
-    final tooltip = _tabs[index].fabTooltip;
-    if (tooltip == null) return;
-    // In later phases each tab will open its real create sheet/screen.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$tooltip will open here in its feature phase.'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  void _onFabPressed(BuildContext context, WidgetRef ref, int index) {
+    switch (index) {
+      case 1:
+        openHabitForm(context);
+      case 2:
+        final segment = ref.read(moneySegmentProvider);
+        if (segment == MoneySegment.friends) {
+          openAddFriendDialog(context, ref);
+        } else {
+          openTransactionForm(context);
+        }
+      case 3:
+        openNoteEditor(context);
+      case 4:
+        openReminderForm(context);
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = navigationShell.currentIndex;
-    final fabTooltip = _tabs[currentIndex].fabTooltip;
+    String? fabTooltip = _tabs[currentIndex].fabTooltip;
+    if (currentIndex == 2) {
+      final segment = ref.watch(moneySegmentProvider);
+      fabTooltip =
+          segment == MoneySegment.friends ? 'Add friend' : 'Add transaction';
+    }
 
     return Scaffold(
       body: navigationShell,
       floatingActionButton: fabTooltip == null
           ? null
           : FloatingActionButton(
-              onPressed: () => _onFabPressed(context, currentIndex),
+              onPressed: () => _onFabPressed(context, ref, currentIndex),
               tooltip: fabTooltip,
               child: const Icon(Icons.add_rounded),
             ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: currentIndex,
         onDestinationSelected: (index) {
-          // Tapping the current tab pops back to that tab's root route.
           navigationShell.goBranch(
             index,
             initialLocation: index == currentIndex,

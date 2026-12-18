@@ -1,14 +1,31 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/theme/app_colors.dart';
-import 'package:personal_hub/core/theme/theme_provider.dart';
-import 'package:personal_hub/core/utils/date_helpers.dart';
+import 'package:personal_hub/core/utils/formatters.dart';
 import 'package:personal_hub/core/widgets/app_card.dart';
 import 'package:personal_hub/core/widgets/big_amount_text.dart';
+import 'package:personal_hub/core/widgets/guest_upgrade_helper.dart';
+import 'package:personal_hub/core/widgets/offline_chip.dart';
 import 'package:personal_hub/core/widgets/section_header.dart';
+import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
+import 'package:personal_hub/features/friends/presentation/providers/friends_providers.dart';
+import 'package:personal_hub/features/friends/presentation/screens/friends_tab_view.dart';
+import 'package:personal_hub/features/habits/presentation/providers/habits_providers.dart';
+import 'package:personal_hub/features/habits/presentation/screens/habit_form_screen.dart';
+import 'package:personal_hub/features/money/presentation/providers/money_providers.dart';
+import 'package:personal_hub/features/money/presentation/screens/money_screen.dart';
+import 'package:personal_hub/features/money/presentation/screens/transaction_form_screen.dart';
+import 'package:personal_hub/features/notes/presentation/providers/notes_providers.dart';
+import 'package:personal_hub/features/notes/presentation/screens/note_editor_screen.dart';
+import 'package:personal_hub/features/reminders/data/models/reminder.dart';
+import 'package:personal_hub/features/reminders/presentation/providers/reminders_providers.dart';
+import 'package:personal_hub/features/reminders/presentation/screens/reminder_form_screen.dart';
+import 'package:personal_hub/features/settings/presentation/providers/settings_providers.dart';
 
-/// Phase 1 Home Dashboard shell. Connected to live module data in Phase 8.
+/// Home Dashboard driven 100% by real Firestore streams (zero hard-coded data).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -16,14 +33,42 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
     final theme = Theme.of(context);
-    final themeMode = ref.watch(themeModeProvider);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final profile = ref.watch(userProfileProvider).asData?.value;
+    final firebaseUser = ref.watch(authStateProvider).asData?.value;
+    final isGuest = ref.watch(isGuestProvider);
+    final isOffline = ref.watch(isOfflineOrPendingProvider);
+
+    final fullName = isGuest
+        ? 'Guest'
+        : ((profile?.displayName.isNotEmpty ?? false)
+            ? profile!.displayName
+            : (firebaseUser?.displayName ?? ''));
+    final firstName = isGuest
+        ? 'Guest'
+        : (fullName.trim().isEmpty
+            ? 'there'
+            : fullName.trim().split(RegExp(r'\s+')).first);
+    final photoUrl =
+        isGuest ? null : (profile?.photoUrl ?? firebaseUser?.photoURL);
+    final currencySymbol = AppConstants.symbolForCurrency(
+      profile?.settings.currency ?? AppConstants.defaultCurrencyCode,
+    );
+
+    final balancePaise = ref.watch(currentBalancePaiseProvider);
+    final monthSummary = ref.watch(currentMonthSummaryProvider);
+    final habitStats = ref.watch(todayHabitsSummaryProvider);
+    final friendsTotals = ref.watch(friendsTotalsProvider);
+    final upNext = ref.watch(upcomingRemindersProvider);
+    final pinnedNotes = ref.watch(pinnedNotesProvider);
 
     return Scaffold(
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppConstants.space16),
           children: [
-            // 1. Greeting row + avatar / quick theme switcher for Phase 1 testing
+            // 1. Greeting row + avatar (opens Settings)
             Row(
               children: [
                 Expanded(
@@ -31,60 +76,72 @@ class HomeScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${DateHelpers.greetingForHour(now.hour)}, Savan',
+                        '${DateHelpers.greetingForHour(now.hour)}, $firstName',
                         style: theme.textTheme.headlineMedium,
                       ),
                       const SizedBox(height: AppConstants.space4),
-                      Text(
-                        DateHelpers.formatShortDate(now),
-                        style: theme.textTheme.bodySmall,
+                      Row(
+                        children: [
+                          Text(
+                            DateHelpers.formatShortDate(now),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          if (isOffline) ...[
+                            const SizedBox(width: AppConstants.space8),
+                            const OfflineChip(),
+                          ],
+                        ],
                       ),
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Switch theme (${themeMode.name})',
-                  onPressed: () =>
-                      ref.read(themeModeProvider.notifier).cycleThemeMode(),
-                  icon: CircleAvatar(
-                    radius: 20,
-                    backgroundColor:
-                        theme.colorScheme.primary.withValues(alpha: 0.14),
-                    child: Icon(
-                      switch (themeMode) {
-                        ThemeMode.light => Icons.light_mode_rounded,
-                        ThemeMode.dark => Icons.dark_mode_rounded,
-                        ThemeMode.system => Icons.brightness_auto_rounded,
-                      },
-                      color: theme.colorScheme.primary,
-                      size: 20,
+                InkWell(
+                  onTap: () => context.push('/settings'),
+                  customBorder: const CircleBorder(),
+                  child: Semantics(
+                    button: true,
+                    label: 'Open settings',
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: _UserAvatar(name: fullName, photoUrl: photoUrl),
                     ),
                   ),
                 ),
               ],
             ),
+            if (isGuest) ...[
+              const SizedBox(height: AppConstants.space12),
+              const GuestModeBanner(),
+            ],
             const SizedBox(height: AppConstants.space16),
 
-            // 2. Balance hero card with subtle indigo gradient
+            // 2. Balance hero card
             AppCard(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [AppColors.primary, AppColors.primaryGradientEnd],
               ),
+              onTap: () {
+                ref.read(moneySegmentProvider.notifier).select(MoneySegment.spending);
+                context.go('/money');
+              },
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Total balance',
+                    'Current balance',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: Colors.white.withValues(alpha: 0.85),
                     ),
                   ),
                   const SizedBox(height: AppConstants.space8),
                   BigAmountText(
-                    paise: 0,
-                    colorOverride: Colors.white,
+                    paise: balancePaise,
+                    currencySymbol: currencySymbol,
+                    colorOverride: balancePaise < 0
+                        ? const Color(0xFFFECDD3)
+                        : Colors.white,
                     style: theme.textTheme.displaySmall?.copyWith(
                       color: Colors.white,
                     ),
@@ -92,16 +149,18 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: AppConstants.space16),
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: _HeroStat(
                           label: 'Spent this month',
-                          paise: 0,
+                          paise: monthSummary.spentPaise,
+                          currencySymbol: currencySymbol,
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         child: _HeroStat(
                           label: 'Income this month',
-                          paise: 0,
+                          paise: monthSummary.incomePaise,
+                          currencySymbol: currencySymbol,
                         ),
                       ),
                     ],
@@ -111,17 +170,18 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppConstants.space16),
 
-            // 3. Two half-width summary cards: Today's habits & Friends
+            // 3. Today's habits & Friends cards
             Row(
               children: [
                 Expanded(
                   child: AppCard(
+                    onTap: () => context.go('/habits'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            _ModuleBadge(
+                            const _ModuleBadge(
                               icon: Icons.check_circle_rounded,
                               color: AppColors.habitsTint,
                             ),
@@ -135,8 +195,20 @@ class HomeScreen extends ConsumerWidget {
                           ],
                         ),
                         const SizedBox(height: AppConstants.space12),
-                        Text('0 / 0 done', style: theme.textTheme.bodyLarge),
-                        Text('Phase 3', style: theme.textTheme.bodySmall),
+                        Text(
+                          habitStats.total == 0
+                              ? 'None scheduled'
+                              : '${habitStats.done} / ${habitStats.total} done',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        Text(
+                          habitStats.total == 0
+                              ? 'Tap to add'
+                              : (habitStats.done == habitStats.total
+                                  ? 'All done today!'
+                                  : '${habitStats.total - habitStats.done} remaining'),
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -144,12 +216,18 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(width: AppConstants.space12),
                 Expanded(
                   child: AppCard(
+                    onTap: () {
+                      ref
+                          .read(moneySegmentProvider.notifier)
+                          .select(MoneySegment.friends);
+                      context.go('/money');
+                    },
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            _ModuleBadge(
+                            const _ModuleBadge(
                               icon: Icons.people_rounded,
                               color: AppColors.friendsTint,
                             ),
@@ -164,11 +242,30 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: AppConstants.space12),
                         BigAmountText(
-                          paise: 0,
+                          paise: friendsTotals.youWillGetPaise,
+                          currencySymbol: currencySymbol,
                           tone: AmountTone.income,
-                          style: theme.textTheme.bodyLarge,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        Text('You will get', style: theme.textTheme.bodySmall),
+                        Text(
+                          'You will get',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 2),
+                        BigAmountText(
+                          paise: friendsTotals.youWillGivePaise,
+                          currencySymbol: currencySymbol,
+                          tone: AmountTone.expense,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'You will give',
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -177,55 +274,128 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppConstants.space24),
 
-            // 4. Up next reminders card
-            const SectionHeader(title: 'Up next'),
+            // 4. Up next reminders (next 3 enabled)
+            SectionHeader(
+              title: 'Up next',
+              actionLabel: 'See all',
+              onAction: () => context.go('/reminders'),
+            ),
             const SizedBox(height: AppConstants.space8),
             AppCard(
-              child: Row(
-                children: [
-                  const _ModuleBadge(
-                    icon: Icons.notifications_rounded,
-                    color: AppColors.remindersTint,
-                  ),
-                  const SizedBox(width: AppConstants.space12),
-                  Expanded(
-                    child: Text(
-                      'No upcoming reminders yet',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.textTheme.bodySmall?.color,
-                      ),
+              child: upNext.isEmpty
+                  ? Row(
+                      children: [
+                        const _ModuleBadge(
+                          icon: Icons.notifications_rounded,
+                          color: AppColors.remindersTint,
+                        ),
+                        const SizedBox(width: AppConstants.space12),
+                        Expanded(
+                          child: Text(
+                            'No upcoming reminders',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.textTheme.bodySmall?.color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: upNext.map((r) {
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          onTap: () => openReminderForm(context, reminder: r),
+                          leading: Icon(
+                            r.kind == ReminderKind.alarm
+                                ? Icons.alarm_rounded
+                                : Icons.notifications_rounded,
+                            color: AppColors.remindersTint,
+                          ),
+                          title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          trailing: Text(
+                            DateFormat('hh:mm a').format(r.dateTime),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        );
+                      }).toList(),
                     ),
-                  ),
-                ],
-              ),
             ),
             const SizedBox(height: AppConstants.space24),
 
-            // 5. Pinned notes placeholder
-            const SectionHeader(title: 'Pinned notes'),
+            // 5. Pinned notes horizontal strip
+            SectionHeader(
+              title: 'Pinned notes',
+              actionLabel: 'All notes',
+              onAction: () => context.go('/notes'),
+            ),
             const SizedBox(height: AppConstants.space8),
-            AppCard(
-              child: Row(
-                children: [
-                  const _ModuleBadge(
-                    icon: Icons.sticky_note_2_rounded,
-                    color: AppColors.notesTint,
-                  ),
-                  const SizedBox(width: AppConstants.space12),
-                  Expanded(
-                    child: Text(
-                      'Pin important notes in Phase 6 to see them here.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.textTheme.bodySmall?.color,
+            if (pinnedNotes.isEmpty)
+              AppCard(
+                onTap: () => openNoteEditor(context),
+                child: Row(
+                  children: [
+                    const _ModuleBadge(
+                      icon: Icons.sticky_note_2_rounded,
+                      color: AppColors.notesTint,
+                    ),
+                    const SizedBox(width: AppConstants.space12),
+                    Expanded(
+                      child: Text(
+                        'Pin a note to keep it handy here.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.textTheme.bodySmall?.color,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+              )
+            else
+              SizedBox(
+                height: 112,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: pinnedNotes.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: AppConstants.space12),
+                  itemBuilder: (context, i) {
+                    final note = pinnedNotes[i];
+                    final tint = Color(note.colorValue);
+                    return SizedBox(
+                      width: 164,
+                      child: AppCard(
+                        backgroundColor:
+                            tint.withValues(alpha: isDark ? 0.2 : 0.12),
+                        onTap: () => openNoteEditor(context, note: note),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              note.title.isEmpty ? 'Untitled' : note.title,
+                              style: theme.textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 6),
+                            Expanded(
+                              child: Text(
+                                note.body,
+                                style: theme.textTheme.bodySmall,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
             const SizedBox(height: AppConstants.space24),
 
-            // 6. Quick actions row
+            // 6. Quick actions wired to real create forms
             const SectionHeader(title: 'Quick actions'),
             const SizedBox(height: AppConstants.space12),
             Row(
@@ -235,25 +405,25 @@ class HomeScreen extends ConsumerWidget {
                   icon: Icons.remove_circle_outline_rounded,
                   label: 'Expense',
                   color: AppColors.moneyTint,
-                  onTap: () => _showPhaseNotice(context, 'Add expense'),
+                  onTap: () => openTransactionForm(context),
                 ),
                 _QuickActionButton(
                   icon: Icons.check_rounded,
                   label: 'Habit',
                   color: AppColors.habitsTint,
-                  onTap: () => _showPhaseNotice(context, 'Habit check'),
+                  onTap: () => openHabitForm(context),
                 ),
                 _QuickActionButton(
                   icon: Icons.swap_horiz_rounded,
                   label: 'Friend',
                   color: AppColors.friendsTint,
-                  onTap: () => _showPhaseNotice(context, 'Friend entry'),
+                  onTap: () => openAddFriendDialog(context, ref),
                 ),
                 _QuickActionButton(
                   icon: Icons.edit_note_rounded,
                   label: 'Note',
                   color: AppColors.notesTint,
-                  onTap: () => _showPhaseNotice(context, 'New note'),
+                  onTap: () => openNoteEditor(context),
                 ),
               ],
             ),
@@ -262,23 +432,46 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  void _showPhaseNotice(BuildContext context, String actionName) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$actionName will be wired up in its feature phase.'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
+class _UserAvatar extends StatelessWidget {
+  const _UserAvatar({required this.name, this.photoUrl});
+
+  final String name;
+  final String? photoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    if (photoUrl != null && photoUrl!.isNotEmpty) {
+      return CircleAvatar(
+        radius: 20,
+        backgroundImage: NetworkImage(photoUrl!),
+        onBackgroundImageError: (_, _) {},
+      );
+    }
+    return CircleAvatar(
+      radius: 20,
+      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+      child: Text(
+        AppFormatters.initials(name.isEmpty ? 'G' : name),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+            ),
       ),
     );
   }
 }
 
 class _HeroStat extends StatelessWidget {
-  const _HeroStat({required this.label, required this.paise});
+  const _HeroStat({
+    required this.label,
+    required this.paise,
+    required this.currencySymbol,
+  });
 
   final String label;
   final int paise;
+  final String currencySymbol;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +488,7 @@ class _HeroStat extends StatelessWidget {
         const SizedBox(height: AppConstants.space4),
         BigAmountText(
           paise: paise,
+          currencySymbol: currencySymbol,
           colorOverride: Colors.white,
           style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
         ),

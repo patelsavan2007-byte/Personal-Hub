@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function strMax(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function optionalStrMax(data, field, maxLen) {
+      return !(field in data) || data[field] == null || strMax(data[field], maxLen);
+    }
+
+    function validSettings(s) {
+      return s is map
+        && s.currency in ['INR', 'USD', 'EUR', 'GBP']
+        && s.themeMode in ['system', 'light', 'dark']
+        && (s.weekStartsOn == 1 || s.weekStartsOn == 7);
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && optionalStrMax(request.resource.data, 'displayName', 120)
+        && optionalStrMax(request.resource.data, 'email', 120)
+        && (!('openingBalancePaise' in request.resource.data)
+            || request.resource.data.openingBalancePaise is int)
+        && (!('settings' in request.resource.data)
+            || validSettings(request.resource.data.settings));
+
+      match /categories/{categoryId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && strMax(request.resource.data.name, 120)
+          && request.resource.data.type in ['expense', 'income'];
+      }
+
+      match /habits/{habitId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && strMax(request.resource.data.name, 120)
+          && request.resource.data.days is list
+          && request.resource.data.archived is bool;
+      }
+
+      match /habitLogs/{logId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && strMax(request.resource.data.habitId, 120)
+          && strMax(request.resource.data.dateKey, 20)
+          && request.resource.data.done is bool;
+      }
+
+      match /transactions/{txId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.type in ['expense', 'income']
+          && request.resource.data.amountPaise is int
+          && request.resource.data.amountPaise > 0
+          && strMax(request.resource.data.category, 120)
+          && optionalStrMax(request.resource.data, 'note', 500);
+      }
+
+      match /friends/{friendId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && strMax(request.resource.data.name, 120);
+      }
+
+      match /friendEntries/{entryId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && strMax(request.resource.data.friendId, 120)
+          && request.resource.data.type in ['gave', 'took', 'received', 'paid']
+          && request.resource.data.amountPaise is int
+          && request.resource.data.amountPaise > 0
+          && optionalStrMax(request.resource.data, 'note', 500);
+      }
+
+      match /notes/{noteId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && strMax(request.resource.data.title, 120)
+          && strMax(request.resource.data.body, 20000)
+          && request.resource.data.pinned is bool;
+      }
+
+      match /reminders/{reminderId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && strMax(request.resource.data.title, 120)
+          && optionalStrMax(request.resource.data, 'note', 500)
+          && request.resource.data.repeat in ['none', 'daily']
+          && request.resource.data.kind in ['notification', 'alarm']
+          && request.resource.data.enabled is bool;
+      }
+    }
+  }
+}
