@@ -1,12 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/features/friends/data/models/friend_models.dart';
 
 abstract interface class FriendsRepository {
   Stream<List<Friend>> watchFriends(String uid);
   Stream<List<FriendEntry>> watchEntries(String uid);
-  Future<String> addFriend(String uid, String name);
+  Future<String> addFriend(String uid, String name, {String phone = ''});
+  Future<void> updateFriend(String uid, Friend friend);
   Future<void> addEntry(String uid, FriendEntry entry);
-  Future<void> deleteEntry(String uid, String entryId);
+  Future<void> updateEntry(String uid, FriendEntry entry);
+  Future<void> deleteEntry(String uid, String friendId, String entryId);
   Future<void> deleteFriendWithEntries(String uid, String friendId);
 }
 
@@ -46,26 +49,63 @@ class FirestoreFriendsRepository implements FriendsRepository {
   }
 
   @override
-  Future<String> addFriend(String uid, String name) async {
+  Future<String> addFriend(String uid, String name, {String phone = ''}) async {
     final trimmed = name.trim();
     final safeName = trimmed.length <= 120 ? trimmed : trimmed.substring(0, 120);
+    final trimmedPhone = phone.trim();
+    final safePhone =
+        trimmedPhone.length <= 40 ? trimmedPhone : trimmedPhone.substring(0, 40);
     final ref = await _friendsCol(uid).add({
       'name': safeName,
+      'phone': safePhone,
+      'lastActivityAt': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
     });
     return ref.id;
   }
 
   @override
-  Future<void> addEntry(String uid, FriendEntry entry) async {
-    await _entriesCol(uid).add({
-      ...entry.toMap(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+  Future<void> updateFriend(String uid, Friend friend) async {
+    await _friendsCol(uid).doc(friend.id).set(
+          friend.toMap(),
+          SetOptions(merge: true),
+        );
   }
 
   @override
-  Future<void> deleteEntry(String uid, String entryId) async {
+  Future<void> addEntry(String uid, FriendEntry entry) async {
+    final batch = _firestore.batch();
+    final entryRef = _entriesCol(uid).doc();
+    batch.set(entryRef, {
+      ...entry.toMap(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.set(
+      _friendsCol(uid).doc(entry.friendId),
+      {'lastActivityAt': Timestamp.fromDate(entry.date)},
+      SetOptions(merge: true),
+    );
+    await batch.commit();
+  }
+
+  @override
+  Future<void> updateEntry(String uid, FriendEntry entry) async {
+    final batch = _firestore.batch();
+    batch.set(
+      _entriesCol(uid).doc(entry.id),
+      entry.toMap(),
+      SetOptions(merge: true),
+    );
+    batch.set(
+      _friendsCol(uid).doc(entry.friendId),
+      {'lastActivityAt': Timestamp.fromDate(entry.date)},
+      SetOptions(merge: true),
+    );
+    await batch.commit();
+  }
+
+  @override
+  Future<void> deleteEntry(String uid, String friendId, String entryId) async {
     await _entriesCol(uid).doc(entryId).delete();
   }
 
@@ -74,7 +114,7 @@ class FirestoreFriendsRepository implements FriendsRepository {
     while (true) {
       final snap = await _entriesCol(uid)
           .where('friendId', isEqualTo: friendId)
-          .limit(400)
+          .limit(AppConstants.firestoreBatchSize)
           .get();
       if (snap.docs.isEmpty) break;
       final batch = _firestore.batch();

@@ -1,17 +1,56 @@
-# personal_hub
+# Personal Hub
 
-A new Flutter project.
+Android-only Flutter application backed by Firebase Auth and Cloud Firestore with offline persistence.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- Authentication: Google Sign-In or anonymous guest mode with in-place Google account linking.
+- Habits: Compact table tracking (5 or 7 days), yes/no and measurable habits, recency-weighted score, line/bar charts, calendar grid, best streaks, and frequency matrix.
+- Money: Records, analysis donut chart, monthly and category budgets, accounts, transfers, categories, and a rational integer-paise calculator keypad.
+- Friends: Party ledger list, net balances, running balance statement CSV export, settlement validation, and reminder text sharing.
+- Notes: Flat list and bordered grid views, checklist mode, strip colors, pin/archive, and debounced autosave.
+- Reminders: Notification, ringtone, and alarm modes, device sound picker and preview via native Android MethodChannel, weekly/daily repeat, and permission helper screen.
+- Import and export: Full JSON backup/restore (Merge or Replace), per-dataset CSV export (single CSV or ZIP), CSV import with preview, column mapping, dry-run validation, and templates.
 
-A few resources to get you started if this is your first Flutter project:
+## Project Structure
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```text
+lib/
+  main.dart
+  app.dart
+  router.dart
+  core/
+    constants/
+    errors/
+    services/
+    theme/
+    utils/
+    widgets/
+  features/
+    auth/
+    friends/
+    habits/
+    home/
+    import_export/
+    migration/
+    money/
+    more/
+    notes/
+    reminders/
+    settings/
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Setup and Commands (Windows PowerShell)
+
+```powershell
+cd C:\AProjects\MOBILEAPP\personal_hub
+flutter pub get
+flutter analyze
+flutter test
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+flutter build apk --debug
+```
+
+## Security Rules
+
+Deploy `firestore.rules` in Firebase Console under Firestore Database > Rules > Publish. Rules restrict every read and write under `users/{uid}` to the authenticated owner and enforce field types, enum values, positive integer `amountPaise`, and string length caps.

@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
+import 'package:personal_hub/core/theme/app_colors.dart';
 
-/// Friendly empty state shown on every screen when there are no items yet.
+/// Plain empty state: single Material icon, concrete message, optional action.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -21,33 +22,25 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tint = accentColor ?? theme.colorScheme.primary;
+    final tint = accentColor ?? AppColors.secondaryText(context);
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppConstants.space32),
+        padding: const EdgeInsets.all(AppConstants.space24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: tint.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-              ),
-              child: Icon(icon, size: 32, color: tint),
-            ),
-            const SizedBox(height: AppConstants.space16),
+            Icon(icon, size: 36, color: tint),
+            const SizedBox(height: AppConstants.space12),
             Text(
               message,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.textTheme.bodySmall?.color,
+                color: AppColors.secondaryText(context),
               ),
             ),
             if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: AppConstants.space24),
+              const SizedBox(height: AppConstants.space16),
               FilledButton.icon(
                 onPressed: onAction,
                 icon: const Icon(Icons.add_rounded),

@@ -1,159 +1,212 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/theme/app_colors.dart';
-import 'package:personal_hub/core/utils/formatters.dart';
+import 'package:personal_hub/core/utils/date_helpers.dart';
+import 'package:personal_hub/core/utils/money_helpers.dart';
+import 'package:personal_hub/core/widgets/amount_text.dart';
 import 'package:personal_hub/core/widgets/app_card.dart';
-import 'package:personal_hub/core/widgets/big_amount_text.dart';
-import 'package:personal_hub/core/widgets/empty_state.dart';
+import 'package:personal_hub/core/widgets/confirm_dialog.dart';
 import 'package:personal_hub/features/friends/data/models/friend_models.dart';
 import 'package:personal_hub/features/friends/domain/friend_calculator.dart';
 import 'package:personal_hub/features/friends/presentation/providers/friends_providers.dart';
 import 'package:personal_hub/features/settings/presentation/providers/settings_providers.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Opens the detail ledger screen for one friend.
 Future<void> openFriendDetail(BuildContext context, Friend friend) {
   return Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
-      builder: (_) => FriendDetailScreen(friend: friend),
+      builder: (_) => FriendDetailScreen(friendId: friend.id),
     ),
   );
 }
 
 class FriendDetailScreen extends ConsumerWidget {
-  const FriendDetailScreen({super.key, required this.friend});
+  const FriendDetailScreen({super.key, required this.friendId});
 
-  final Friend friend;
+  final String friendId;
 
-  Future<void> _showEntrySheet(
+  Future<void> _exportStatement(
+    BuildContext context,
+    Friend friend,
+    List<FriendEntry> entries,
+  ) async {
+    try {
+      final csv = FriendCalculator.buildStatementCsv(
+        friend: friend,
+        entries: entries,
+      );
+      final dir = await getTemporaryDirectory();
+      final safeName = friend.name.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final file = File('${dir.path}/${safeName}_statement.csv');
+      await file.writeAsString(csv);
+      await SharePlus.instance.share(
+        ShareParams(
+          text: 'Ledger statement for ${friend.name}',
+          files: [XFile(file.path)],
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not export statement.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showEntryDialog(
     BuildContext context,
     WidgetRef ref, {
-    required FriendEntryType type,
-    required int currentNetPaise,
-    required String symbol,
+    required String friendId,
+    required FriendEntryType initialType,
+    FriendEntry? existing,
   }) async {
-    final amountCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    final isSettlement =
-        type == FriendEntryType.received || type == FriendEntryType.paid;
+    final amtCtrl = TextEditingController(
+      text: existing != null
+          ? MoneyHelpers.toInputString(existing.amountPaise)
+          : '',
+    );
+    final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    var date = existing?.date ?? DateTime.now();
 
-    if (isSettlement && currentNetPaise != 0) {
-      final abs = currentNetPaise.abs();
-      final r = abs ~/ 100;
-      final p = abs % 100;
-      amountCtrl.text = p == 0 ? '$r' : '$r.${p.toString().padLeft(2, '0')}';
-    }
-
-    await showModalBottomSheet<void>(
+    final ok = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppConstants.space16,
-          AppConstants.space24,
-          AppConstants.space16,
-          MediaQuery.of(ctx).viewInsets.bottom + AppConstants.space24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              isSettlement ? 'Settle up' : type.label,
-              style: Theme.of(ctx).textTheme.titleLarge,
-            ),
-            const SizedBox(height: AppConstants.space16),
-            TextField(
-              controller: amountCtrl,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: 'Amount',
-                prefixText: '$symbol ',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: Text(existing == null ? initialType.label : 'Edit entry'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: amtCtrl,
+                autofocus: true,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Amount (Rs)'),
               ),
-            ),
-            const SizedBox(height: AppConstants.space12),
-            TextField(
-              controller: noteCtrl,
-              maxLength: 500,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Note (optional)',
+              const SizedBox(height: AppConstants.space8),
+              TextField(
+                controller: noteCtrl,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Note (optional)',
+                  counterText: '',
+                ),
               ),
-            ),
-            const SizedBox(height: AppConstants.space16),
-            FilledButton(
-              onPressed: () async {
-                final paise = MoneyHelpers.parseRupeesToPaise(amountCtrl.text);
-                if (paise == null || paise <= 0) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(
-                      content: Text('Enter a valid amount greater than 0.'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                  return;
-                }
-
-                var finalType = type;
-                if (isSettlement) {
-                  final check = FriendCalculator.validateSettlement(
-                    currentNetPaise: currentNetPaise,
-                    settlementAmountPaise: paise,
-                  );
-                  if (!check.isValid) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(
-                        content: Text(check.errorMessage ?? 'Invalid settlement.'),
-                        behavior: SnackBarBehavior.floating,
-                      ),
+              const SizedBox(height: AppConstants.space8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: date,
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
                     );
-                    return;
-                  }
-                  finalType = check.entryType!;
-                }
-
-                final failure =
-                    await ref.read(friendsControllerProvider.notifier).addEntry(
-                          FriendEntry(
-                            id: '',
-                            friendId: friend.id,
-                            type: finalType,
-                            amountPaise: paise,
-                            note: noteCtrl.text.trim(),
-                            date: DateTime.now(),
-                          ),
+                    if (picked != null) {
+                      setState(() {
+                        date = DateTime(
+                          picked.year,
+                          picked.month,
+                          picked.day,
+                          date.hour,
+                          date.minute,
                         );
-                if (!ctx.mounted) return;
-                if (failure != null) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(
-                      content: Text(failure.message),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                  return;
-                }
-                await HapticFeedback.lightImpact();
-                if (ctx.mounted) Navigator.of(ctx).pop();
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                  label: Text(DateHelpers.formatShortDate(date)),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            if (existing != null)
+              TextButton(
+                onPressed: () async {
+                  await ref
+                      .read(friendsControllerProvider.notifier)
+                      .deleteEntry(friendId, existing.id);
+                  if (ctx.mounted) Navigator.of(ctx).pop(false);
+                },
+                child: Text(
+                  'Delete',
+                  style: TextStyle(color: AppColors.expense(ctx)),
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final paise = MoneyHelpers.parseRupeesToPaise(amtCtrl.text.trim());
+                if (paise == null || paise <= 0) return;
+                Navigator.of(ctx).pop(true);
               },
-              child: Text(isSettlement ? 'Record settlement' : 'Save entry'),
+              child: const Text('Save'),
             ),
           ],
         ),
       ),
     );
+    final amtPaise = MoneyHelpers.parseRupeesToPaise(amtCtrl.text.trim());
+    final note = noteCtrl.text.trim();
+    amtCtrl.dispose();
+    noteCtrl.dispose();
+    if (ok != true || amtPaise == null || amtPaise <= 0) return;
+
+    final entry = FriendEntry(
+      id: existing?.id ?? '',
+      friendId: friendId,
+      type: existing?.type ?? initialType,
+      amountPaise: amtPaise,
+      note: note,
+      date: date,
+    );
+    final err = await ref.read(friendsControllerProvider.notifier).saveEntry(entry);
+    if (err != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err.message)),
+      );
+    } else {
+      await HapticFeedback.lightImpact();
+    }
   }
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
+  Future<void> _showSettleUpDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Friend friend,
+    int netPaise,
+    String symbol,
+  ) async {
+    if (netPaise == 0) return;
+    final ctrl = TextEditingController(
+      text: MoneyHelpers.toInputString(netPaise.abs()),
+    );
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Delete ${friend.name}?'),
-        content: const Text(
-          'This removes the friend and all ledger entries with them.',
+        title: const Text('Settle up'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: netPaise > 0
+                ? 'Amount they paid you'
+                : 'Amount you paid them',
+            helperText:
+                'Max: ${MoneyHelpers.formatPaise(netPaise.abs(), symbol: symbol)}',
+          ),
         ),
         actions: [
           TextButton(
@@ -161,60 +214,148 @@ class FriendDetailScreen extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.expenseRed),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: const Text('Record'),
           ),
         ],
       ),
     );
-    if (confirmed != true) return;
-    await ref.read(friendsControllerProvider.notifier).deleteFriend(friend.id);
-    if (context.mounted) Navigator.of(context).pop();
+    final rawPaise = MoneyHelpers.parseRupeesToPaise(ctrl.text.trim()) ?? 0;
+    ctrl.dispose();
+    if (ok != true) return;
+
+    final validation = FriendCalculator.validateSettlement(
+      currentNetPaise: netPaise,
+      settlementAmountPaise: rawPaise,
+    );
+    if (!validation.isValid) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(validation.errorMessage ?? 'Invalid amount.')),
+        );
+      }
+      return;
+    }
+
+    await ref.read(friendsControllerProvider.notifier).addEntry(
+          FriendEntry(
+            id: '',
+            friendId: friend.id,
+            type: validation.entryType!,
+            amountPaise: rawPaise,
+            note: 'Settlement',
+            date: DateTime.now(),
+          ),
+        );
+    await HapticFeedback.lightImpact();
+  }
+
+  Future<void> _editFriend(
+    BuildContext context,
+    WidgetRef ref,
+    Friend friend,
+  ) async {
+    final nameCtrl = TextEditingController(text: friend.name);
+    final phoneCtrl = TextEditingController(text: friend.phone);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit friend'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              maxLength: 120,
+              decoration: const InputDecoration(labelText: 'Name', counterText: ''),
+            ),
+            const SizedBox(height: AppConstants.space8),
+            TextField(
+              controller: phoneCtrl,
+              maxLength: 40,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Phone (optional)',
+                counterText: '',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final name = nameCtrl.text.trim();
+    final phone = phoneCtrl.text.trim();
+    nameCtrl.dispose();
+    phoneCtrl.dispose();
+    if (ok != true || name.isEmpty) return;
+    await ref
+        .read(friendsControllerProvider.notifier)
+        .updateFriend(friend.copyWith(name: name, phone: phone));
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final entries = (ref.watch(friendEntriesStreamProvider).asData?.value ?? const [])
-        .where((e) => e.friendId == friend.id)
-        .toList();
-    final netPaise = FriendCalculator.computeNetBalancePaise(entries);
-    final currencyCode =
-        ref.watch(userProfileProvider).asData?.value?.settings.currency ?? 'INR';
-    final symbol = AppConstants.symbolForCurrency(currencyCode);
+    final friends = ref.watch(friendsStreamProvider).asData?.value ?? const [];
+    final friend = friends.where((f) => f.id == friendId).firstOrNull;
+    if (friend == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Friend')),
+        body: const Center(child: Text('Friend not found.')),
+      );
+    }
 
-    final statusLabel = netPaise > 0
-        ? 'owes you'
-        : netPaise < 0
-            ? 'you owe'
-            : 'Settled';
-    final tone = netPaise > 0
-        ? AmountTone.income
-        : netPaise < 0
-            ? AmountTone.expense
-            : AmountTone.neutral;
+    final entries = ref.watch(friendEntriesByIdProvider)[friend.id] ?? const [];
+    final runningRows =
+        FriendCalculator.computeRunningBalances(entries).reversed.toList();
+    final netPaise = FriendCalculator.computeNetBalancePaise(entries);
+    final symbol = ref.watch(currencySymbolProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(friend.name),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(friend.name),
+            if (friend.phone.isNotEmpty)
+              Text(friend.phone, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
         actions: [
           IconButton(
-            tooltip: 'Share reminder',
-            icon: const Icon(Icons.share_rounded),
-            onPressed: () {
-              final msg = FriendCalculator.buildReminderMessage(
-                friendName: friend.name,
-                netBalancePaise: netPaise,
-                currencySymbol: symbol,
-              );
-              SharePlus.instance.share(ShareParams(text: msg));
-            },
+            tooltip: 'Edit friend',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _editFriend(context, ref, friend),
           ),
           IconButton(
             tooltip: 'Delete friend',
-            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.expenseRed),
-            onPressed: () => _confirmDelete(context, ref),
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.expense(context),
+            ),
+            onPressed: () async {
+              final ok = await showConfirmDialog(
+                context,
+                title: 'Delete ${friend.name}?',
+                message: 'Removes this friend and all ledger entries.',
+                confirmLabel: 'Delete',
+                destructive: true,
+              );
+              if (!ok) return;
+              await ref
+                  .read(friendsControllerProvider.notifier)
+                  .deleteFriend(friend.id);
+              if (context.mounted) Navigator.of(context).pop();
+            },
           ),
         ],
       ),
@@ -222,125 +363,112 @@ class FriendDetailScreen extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(AppConstants.space16),
-            child: AppCard(
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: AppColors.friendsTint.withValues(alpha: 0.14),
-                    child: Text(
-                      AppFormatters.initials(friend.name),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: AppColors.friendsTint,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.space12),
-                  BigAmountText(
-                    paise: netPaise.abs(),
-                    currencySymbol: symbol,
-                    tone: tone,
-                  ),
-                  Text(statusLabel, style: theme.textTheme.bodySmall),
-                  const SizedBox(height: AppConstants.space16),
-                  Row(
+            child: Column(
+              children: [
+                AppCard(
+                  child: Column(
                     children: [
-                      Expanded(
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.incomeGreen,
-                          ),
-                          onPressed: () => _showEntrySheet(
-                            context,
-                            ref,
-                            type: FriendEntryType.gave,
-                            currentNetPaise: netPaise,
-                            symbol: symbol,
-                          ),
-                          child: const Text('I gave'),
-                        ),
+                      Text(
+                        netPaise > 0
+                            ? 'Owes you'
+                            : netPaise < 0
+                                ? 'You owe'
+                                : 'Settled',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      const SizedBox(width: AppConstants.space12),
-                      Expanded(
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.expenseRed,
-                          ),
-                          onPressed: () => _showEntrySheet(
-                            context,
-                            ref,
-                            type: FriendEntryType.took,
-                            currentNetPaise: netPaise,
-                            symbol: symbol,
-                          ),
-                          child: const Text('I took'),
-                        ),
+                      const SizedBox(height: 4),
+                      AmountText(
+                        paise: netPaise.abs(),
+                        currencySymbol: symbol,
+                        tone: netPaise > 0
+                            ? AmountTone.income
+                            : netPaise < 0
+                                ? AmountTone.expense
+                                : AmountTone.neutral,
+                        style: Theme.of(context).textTheme.displaySmall,
                       ),
                     ],
                   ),
-                  if (netPaise != 0) ...[
-                    const SizedBox(height: AppConstants.space8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _showEntrySheet(
-                          context,
-                          ref,
-                          type: netPaise > 0
-                              ? FriendEntryType.received
-                              : FriendEntryType.paid,
-                          currentNetPaise: netPaise,
-                          symbol: symbol,
+                ),
+                const SizedBox(height: AppConstants.space8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => SharePlus.instance.share(
+                          ShareParams(
+                            text: FriendCalculator.buildReminderMessage(
+                              friendName: friend.name,
+                              netBalancePaise: netPaise,
+                              currencySymbol: symbol,
+                            ),
+                          ),
                         ),
-                        icon: const Icon(Icons.handshake_rounded),
-                        label: const Text('Settle up'),
+                        child: const Text('Reminder'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _exportStatement(context, friend, entries),
+                        child: const Text('Statement'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: netPaise == 0
+                            ? null
+                            : () => _showSettleUpDialog(
+                                context, ref, friend, netPaise, symbol),
+                        child: const Text('Settle up'),
                       ),
                     ),
                   ],
-                ],
-              ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: AppColors.raised(context),
+            child: const Row(
+              children: [
+                Expanded(child: Text('ENTRY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+                SizedBox(width: 84, child: Text('YOU GAVE', textAlign: TextAlign.end, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+                SizedBox(width: 84, child: Text('YOU GOT', textAlign: TextAlign.end, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+              ],
             ),
           ),
           Expanded(
-            child: entries.isEmpty
-                ? const EmptyState(
-                    icon: Icons.swap_horiz_rounded,
-                    accentColor: AppColors.friendsTint,
-                    message: 'No entries yet. Tap "I gave" or "I took".',
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppConstants.space16,
-                      0,
-                      AppConstants.space16,
-                      AppConstants.space24,
-                    ),
-                    itemCount: entries.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: AppConstants.space8),
-                    itemBuilder: (context, index) {
-                      final entry = entries[index];
-                      final isPositive = entry.type == FriendEntryType.gave ||
-                          entry.type == FriendEntryType.paid;
-                      return Dismissible(
-                        key: ValueKey(entry.id),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding:
-                              const EdgeInsets.only(right: AppConstants.space16),
-                          decoration: BoxDecoration(
-                            color: AppColors.expenseRed,
-                            borderRadius:
-                                BorderRadius.circular(AppConstants.cardRadius),
-                          ),
-                          child: const Icon(Icons.delete_rounded, color: Colors.white),
+            child: runningRows.isEmpty
+                ? const Center(child: Text('No entries yet.'))
+                : ListView.builder(
+                    itemCount: runningRows.length,
+                    itemBuilder: (_, i) {
+                      final r = runningRows[i];
+                      final isPositive = r.deltaPaise > 0;
+                      return InkWell(
+                        onTap: () => _showEntryDialog(
+                          context,
+                          ref,
+                          friendId: friend.id,
+                          initialType: r.entry.type,
+                          existing: r.entry,
                         ),
-                        onDismissed: (_) => ref
-                            .read(friendsControllerProvider.notifier)
-                            .deleteEntry(entry.id),
-                        child: AppCard(
-                          padding: const EdgeInsets.all(AppConstants.space12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: AppColors.divider(context),
+                                width: 0.7,
+                              ),
+                            ),
+                          ),
                           child: Row(
                             children: [
                               Expanded(
@@ -348,29 +476,68 @@ class FriendDetailScreen extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      entry.type.label,
-                                      style: theme.textTheme.titleMedium,
+                                      DateHelpers.formatMonthDay(r.entry.date),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
                                     ),
-                                    if (entry.note.isNotEmpty)
-                                      Text(
-                                        entry.note,
-                                        style: theme.textTheme.bodySmall,
-                                      ),
                                     Text(
-                                      DateHelpers.formatShortDate(entry.date),
-                                      style: theme.textTheme.bodySmall,
+                                      r.entry.note.isNotEmpty
+                                          ? r.entry.note
+                                          : r.entry.type.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                    Text(
+                                      'Bal: ${MoneyHelpers.formatPaise(r.runningBalancePaise, symbol: symbol)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures()
+                                            ],
+                                          ),
                                     ),
                                   ],
                                 ),
                               ),
-                              BigAmountText(
-                                paise: entry.amountPaise,
-                                currencySymbol: symbol,
-                                tone: isPositive
-                                    ? AmountTone.income
-                                    : AmountTone.expense,
-                                showSign: true,
-                                style: theme.textTheme.titleMedium,
+                              SizedBox(
+                                width: 84,
+                                child: isPositive
+                                    ? Align(
+                                        alignment: Alignment.centerRight,
+                                        child: AmountText(
+                                          paise: r.entry.amountPaise,
+                                          currencySymbol: symbol,
+                                          tone: AmountTone.income,
+                                          showSign: true,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                              SizedBox(
+                                width: 84,
+                                child: !isPositive
+                                    ? Align(
+                                        alignment: Alignment.centerRight,
+                                        child: AmountText(
+                                          paise: r.entry.amountPaise,
+                                          currencySymbol: symbol,
+                                          tone: AmountTone.expense,
+                                          showSign: true,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
                               ),
                             ],
                           ),
@@ -380,6 +547,46 @@ class FriendDetailScreen extends ConsumerWidget {
                   ),
           ),
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppConstants.space12),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.income(context),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => _showEntryDialog(
+                    context,
+                    ref,
+                    friendId: friend.id,
+                    initialType: FriendEntryType.gave,
+                  ),
+                  child: const Text('I gave'),
+                ),
+              ),
+              const SizedBox(width: AppConstants.space12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.expense(context),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => _showEntryDialog(
+                    context,
+                    ref,
+                    friendId: friend.id,
+                    initialType: FriendEntryType.took,
+                  ),
+                  child: const Text('I took'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

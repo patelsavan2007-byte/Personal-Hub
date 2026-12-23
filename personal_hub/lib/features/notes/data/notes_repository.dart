@@ -3,10 +3,10 @@ import 'package:personal_hub/features/notes/data/models/note.dart';
 
 abstract interface class NotesRepository {
   Stream<List<Note>> watchNotes(String uid);
-
-  /// Creates or updates a note and returns its document ID.
   Future<String> saveNote(String uid, Note note);
-
+  Future<void> setArchived(String uid, String noteId, bool archived);
+  Future<void> setPinned(String uid, String noteId, bool pinned);
+  Future<void> restoreNote(String uid, Note note);
   Future<void> deleteNote(String uid, String noteId);
 }
 
@@ -24,7 +24,6 @@ class FirestoreNotesRepository implements NotesRepository {
       (snap) {
         final notes =
             snap.docs.map((doc) => Note.fromMap(doc.id, doc.data())).toList();
-        // Pinned notes always come first, preserving updatedAt order within each group.
         notes.sort((a, b) {
           if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
           final tA = a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -55,6 +54,42 @@ class FirestoreNotesRepository implements NotesRepository {
       );
       return note.id;
     }
+  }
+
+  @override
+  Future<void> setArchived(String uid, String noteId, bool archived) async {
+    await _col(uid).doc(noteId).set(
+      {
+        'archived': archived,
+        if (archived) 'pinned': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  @override
+  Future<void> setPinned(String uid, String noteId, bool pinned) async {
+    await _col(uid).doc(noteId).set(
+      {
+        'pinned': pinned,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  @override
+  Future<void> restoreNote(String uid, Note note) async {
+    await _col(uid).doc(note.id).set({
+      ...note.toMap(),
+      'createdAt': note.createdAt != null
+          ? Timestamp.fromDate(note.createdAt!)
+          : FieldValue.serverTimestamp(),
+      'updatedAt': note.updatedAt != null
+          ? Timestamp.fromDate(note.updatedAt!)
+          : FieldValue.serverTimestamp(),
+    });
   }
 
   @override

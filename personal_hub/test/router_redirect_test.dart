@@ -33,6 +33,9 @@ class _FakeSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> updateOpeningBalancePaise(String uid, int openingBalancePaise) async {}
+
+  @override
+  Future<void> updateMonthlyBudgetPaise(String uid, int? monthlyBudgetPaise) async {}
 }
 
 void main() {
@@ -51,7 +54,7 @@ void main() {
     );
   });
 
-  testWidgets('Router guard sends signed-out user to Login and signed-in user to Home', (
+  testWidgets('Login screen uses factual V2 copy and avoids forbidden slogan', (
     tester,
   ) async {
     final mockAuth = _MockAuthRepository();
@@ -62,8 +65,10 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(mockAuth),
           settingsRepositoryProvider.overrideWithValue(_FakeSettingsRepository(null)),
+          schemaMigrationEffectProvider.overrideWith((_) async => false),
           habitsStreamProvider.overrideWith((_) => Stream.value(const [])),
           habitLogsStreamProvider.overrideWith((_) => Stream.value(const [])),
+          accountsStreamProvider.overrideWith((_) => Stream.value(const [])),
           categoriesStreamProvider.overrideWith((_) => Stream.value(const [])),
           transactionsStreamProvider.overrideWith((_) => Stream.value(const [])),
           friendsStreamProvider.overrideWith((_) => Stream.value(const [])),
@@ -77,7 +82,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Your life, in one place'), findsOneWidget);
+    expect(find.text('Habits, money, notes and reminders'), findsOneWidget);
+    expect(find.text('Your life, in one place'), findsNothing);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue as guest'), findsOneWidget);
   });
@@ -101,8 +107,10 @@ void main() {
               const UserProfile(uid: 'u1', displayName: 'Savan Patel', email: 'savan@example.com'),
             ),
           ),
+          schemaMigrationEffectProvider.overrideWith((_) async => false),
           habitsStreamProvider.overrideWith((_) => Stream.value(const [])),
           habitLogsStreamProvider.overrideWith((_) => Stream.value(const [])),
+          accountsStreamProvider.overrideWith((_) => Stream.value(const [])),
           categoriesStreamProvider.overrideWith((_) => Stream.value(const [])),
           transactionsStreamProvider.overrideWith((_) => Stream.value(const [])),
           friendsStreamProvider.overrideWith((_) => Stream.value(const [])),
@@ -117,6 +125,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Savan'), findsOneWidget);
-    expect(find.text('Current balance'), findsOneWidget);
+    expect(find.text('Balance'), findsOneWidget);
   });
 }

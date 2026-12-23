@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/theme/app_colors.dart';
 
-/// Row of accessible color circles (48px tap targets) for items and tags.
+/// Fixed 12-color non-purple palette selector with 48 dp tap targets.
 class ColorPicker extends StatelessWidget {
   const ColorPicker({
     super.key,
     required this.selectedColorValue,
     required this.onChanged,
-    this.colors = AppColors.pickerPalette,
+    this.colors = AppColors.itemPalette,
   });
 
   final int selectedColorValue;
@@ -18,8 +18,8 @@ class ColorPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: AppConstants.space8,
-      runSpacing: AppConstants.space8,
+      spacing: 4,
+      runSpacing: 4,
       children: colors.map((color) {
         final colorValue = color.toARGB32();
         final isSelected = colorValue == selectedColorValue;
@@ -29,24 +29,27 @@ class ColorPicker extends StatelessWidget {
           label: 'Color option',
           child: InkWell(
             onTap: () => onChanged(colorValue),
-            customBorder: const CircleBorder(),
+            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
             child: SizedBox(
               width: AppConstants.minTapTarget,
               height: AppConstants.minTapTarget,
               child: Center(
                 child: AnimatedContainer(
                   duration: AppConstants.animDuration,
-                  width: 34,
-                  height: 34,
+                  width: 32,
+                  height: 32,
                   decoration: BoxDecoration(
                     color: color,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(AppConstants.cardRadius),
                     border: isSelected
                         ? Border.all(
                             color: Theme.of(context).colorScheme.onSurface,
                             width: 2.5,
                           )
-                        : null,
+                        : Border.all(
+                            color: AppColors.divider(context),
+                            width: 1,
+                          ),
                   ),
                   child: isSelected
                       ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)

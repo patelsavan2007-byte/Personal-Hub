@@ -1,47 +1,73 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Central color palette. Never hard-code hex colors inside screens.
+/// Design System V2 color tokens. Never hard-code colors in screens.
+/// Zero purple hues and zero gradients anywhere in the app.
 abstract final class AppColors {
-  // Primary accent
-  static const Color primary = Color(0xFF4F46E5); // Indigo
-  static const Color primaryDark = Color(0xFF6366F1); // Slightly brighter indigo for dark mode
-  static const Color primaryGradientEnd = Color(0xFF3730A3);
+  // Dark theme (default)
+  static const Color darkBackground = Color(0xFF121212);
+  static const Color darkSurface = Color(0xFF1E1E1E);
+  static const Color darkRaised = Color(0xFF2A2A2A);
+  static const Color darkDivider = Color(0xFF3A3A3A);
+  static const Color darkText = Color(0xFFEDEDED);
+  static const Color darkTextSecondary = Color(0xFFA3A3A3);
+  static const Color darkDisabled = Color(0xFF6B6B6B);
+  static const Color darkAccent = Color(0xFF5AA9F6);
+  static const Color darkAccentPressed = Color(0xFF3F8CD8);
+  static const Color darkIncome = Color(0xFF4CAF7D);
+  static const Color darkExpense = Color(0xFFE5604D);
+  static const Color darkWarning = Color(0xFFE3B341);
 
-  // Light mode surfaces & text
-  static const Color lightBackground = Color(0xFFF8F9FC);
-  static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightText = Color(0xFF111827);
-  static const Color lightTextSecondary = Color(0xFF6B7280);
-  static const Color lightDivider = Color(0xFFE5E7EB);
+  // Light theme
+  static const Color lightBackground = Color(0xFFF4F4F2);
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightRaised = Color(0xFFEDEDEA);
+  static const Color lightDivider = Color(0xFFD9D9D4);
+  static const Color lightText = Color(0xFF1A1A1A);
+  static const Color lightTextSecondary = Color(0xFF5C5C5C);
+  static const Color lightDisabled = Color(0xFF8C8C87);
+  static const Color lightAccent = Color(0xFF1F6FC4);
+  static const Color lightAccentPressed = Color(0xFF17579C);
+  static const Color lightIncome = Color(0xFF1E8A57);
+  static const Color lightExpense = Color(0xFFC8412F);
+  static const Color lightWarning = Color(0xFF9A7000);
 
-  // Dark mode surfaces & text
-  static const Color darkBackground = Color(0xFF0F1115);
-  static const Color darkCard = Color(0xFF181B22);
-  static const Color darkText = Color(0xFFF3F4F6);
-  static const Color darkTextSecondary = Color(0xFF9CA3AF);
-  static const Color darkDivider = Color(0xFF2A2F3A);
-
-  // Semantic colors (always pair with +/- or text labels, never color alone)
-  static const Color incomeGreen = Color(0xFF16A34A);
-  static const Color expenseRed = Color(0xFFE11D48);
-  static const Color warningAmber = Color(0xFFF59E0B);
-
-  // Module icon tints (for small icon backgrounds and chart accents only)
-  static const Color habitsTint = Color(0xFF0D9488); // Teal
-  static const Color moneyTint = Color(0xFF4F46E5); // Indigo
-  static const Color friendsTint = Color(0xFFEA580C); // Orange
-  static const Color notesTint = Color(0xFFD97706); // Amber
-  static const Color remindersTint = Color(0xFFE11D48); // Rose
-
-  // Curated color options for habits, wallets, categories, and note cards
-  static const List<Color> pickerPalette = [
-    Color(0xFF4F46E5), // Indigo
-    Color(0xFF0D9488), // Teal
-    Color(0xFF16A34A), // Green
-    Color(0xFFEA580C), // Orange
-    Color(0xFFD97706), // Amber
-    Color(0xFFE11D48), // Rose
-    Color(0xFF7C3AED), // Violet
-    Color(0xFF0284C7), // Sky
+  // Fixed 12-color non-purple palette for habits, categories, accounts, notes
+  static const List<Color> itemPalette = [
+    Color(0xFFE5534B), // Red
+    Color(0xFFE87E3E), // Orange
+    Color(0xFFE59F3A), // Amber
+    Color(0xFFD4B73B), // Yellow
+    Color(0xFF84B84A), // Lime
+    Color(0xFF4CAF7D), // Green
+    Color(0xFF2EA89E), // Teal
+    Color(0xFF38A9C7), // Cyan
+    Color(0xFF5AA9F6), // Blue
+    Color(0xFF9E7B66), // Brown
+    Color(0xFF8E959E), // Grey
+    Color(0xFFD95B7A), // Pink-red
   ];
+
+  // Helper getters resolved from Brightness
+  static Color accent(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkAccent : lightAccent;
+
+  static Color income(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkIncome : lightIncome;
+
+  static Color expense(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkExpense : lightExpense;
+
+  static Color warning(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkWarning : lightWarning;
+
+  static Color raised(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkRaised : lightRaised;
+
+  static Color divider(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkDivider : lightDivider;
+
+  static Color secondaryText(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? darkTextSecondary
+          : lightTextSecondary;
 }

@@ -1,39 +1,50 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Inter typography scale with tabular figures for aligned numbers.
+/// Inter typography scale with tabular figures for amounts and table columns.
 abstract final class AppTextStyles {
-  static TextTheme buildTextTheme(Color primaryColor, Color secondaryColor) {
+  static TextTheme buildTextTheme({
+    required Color primaryColor,
+    required Color secondaryColor,
+    required Color accentColor,
+  }) {
     final base = GoogleFonts.interTextTheme();
 
     return base.copyWith(
-      // Balance / hero numbers: 32 bold, tabular digits
+      // Large amount: 28 semibold tabular
       displaySmall: GoogleFonts.inter(
-        fontSize: 32,
-        fontWeight: FontWeight.w700,
+        fontSize: 28,
+        fontWeight: FontWeight.w600,
         color: primaryColor,
-        letterSpacing: -0.5,
+        letterSpacing: -0.4,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      // Screen title: 24 semibold
+      // Screen title: 20 semibold
       headlineMedium: GoogleFonts.inter(
-        fontSize: 24,
+        fontSize: 20,
         fontWeight: FontWeight.w600,
         color: primaryColor,
-        letterSpacing: -0.3,
+        letterSpacing: -0.2,
       ),
-      // Section title: 18 semibold
+      // Card / item title: 16 semibold
       titleLarge: GoogleFonts.inter(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: primaryColor,
-      ),
-      titleMedium: GoogleFonts.inter(
         fontSize: 16,
         fontWeight: FontWeight.w600,
         color: primaryColor,
       ),
-      // Body: 14-16 regular
+      // Item label / subtitle emphasis: 14 semibold
+      titleMedium: GoogleFonts.inter(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: primaryColor,
+      ),
+      // Section title: 14 semibold in accent color
+      titleSmall: GoogleFonts.inter(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: accentColor,
+      ),
+      // Body: 14 to 16 regular
       bodyLarge: GoogleFonts.inter(
         fontSize: 16,
         fontWeight: FontWeight.w400,
@@ -55,10 +66,16 @@ abstract final class AppTextStyles {
         fontWeight: FontWeight.w600,
         color: primaryColor,
       ),
+      labelSmall: GoogleFonts.inter(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: secondaryColor,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     );
   }
 
-  /// Helper style for inline currency amounts so columns of digits line up.
+  /// Applies tabular digits so columns of amounts line up cleanly.
   static TextStyle tabularAmount(TextStyle? base, {Color? color}) {
     return (base ?? GoogleFonts.inter()).copyWith(
       color: color,

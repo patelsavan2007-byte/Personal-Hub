@@ -3,9 +3,9 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/theme/app_colors.dart';
 import 'package:personal_hub/core/widgets/app_card.dart';
-import 'package:personal_hub/core/widgets/section_header.dart';
+import 'package:personal_hub/core/widgets/section_title.dart';
 
-/// Guides the user to allow every Android permission required for reliable reminders/alarms.
+/// Guides the user to allow every Android permission required for reliable reminders.
 class FixRemindersScreen extends StatefulWidget {
   const FixRemindersScreen({super.key});
 
@@ -67,9 +67,9 @@ class _FixRemindersScreenState extends State<FixRemindersScreen>
         padding: const EdgeInsets.all(AppConstants.space16),
         children: [
           Text(
-            'Android can delay reminders or stop alarms to save battery. Enable all items below for reliable alerts.',
+            'Android can delay reminders or stop alarms to save battery. Enable each setting below.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).textTheme.bodySmall?.color,
+                  color: AppColors.secondaryText(context),
                 ),
           ),
           const SizedBox(height: AppConstants.space16),
@@ -79,17 +79,17 @@ class _FixRemindersScreenState extends State<FixRemindersScreen>
             granted: _notificationsGranted,
             onFix: () => _request(Permission.notification),
           ),
-          const SizedBox(height: AppConstants.space12),
+          const SizedBox(height: AppConstants.space8),
           _PermissionCard(
             title: 'Exact alarms',
             subtitle: 'Fires reminders and alarms on the exact minute.',
             granted: _exactAlarmGranted,
             onFix: () => _request(Permission.scheduleExactAlarm),
           ),
-          const SizedBox(height: AppConstants.space12),
+          const SizedBox(height: AppConstants.space8),
           _PermissionCard(
             title: 'Unrestricted battery',
-            subtitle: 'Prevents the phone from killing alarms while locked.',
+            subtitle: 'Prevents the phone from stopping alarms while locked.',
             granted: _batteryUnrestricted,
             onFix: () => _request(Permission.ignoreBatteryOptimizations),
           ),
@@ -100,30 +100,35 @@ class _FixRemindersScreenState extends State<FixRemindersScreen>
             label: const Text('Open app system settings'),
           ),
           const SizedBox(height: AppConstants.space24),
-          const SectionHeader(title: 'Brand-specific tips'),
+          const SectionTitle(title: 'Brand-specific steps'),
           const SizedBox(height: AppConstants.space8),
           const AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _BrandTip(
-                  brand: 'Xiaomi / Redmi / POCO',
+                  brand: 'Xiaomi, Redmi, POCO',
                   tip: 'App Info -> Autostart ON, Battery saver -> No restrictions.',
                 ),
                 Divider(height: 20),
                 _BrandTip(
-                  brand: 'Oppo / Realme / OnePlus',
-                  tip: 'App Info -> Battery usage -> Allow background activity & Auto-launch.',
+                  brand: 'Oppo, Realme, OnePlus',
+                  tip: 'App Info -> Battery usage -> Allow background activity and Auto-launch.',
                 ),
                 Divider(height: 20),
                 _BrandTip(
-                  brand: 'Vivo / iQOO',
+                  brand: 'Vivo, iQOO',
                   tip: 'Battery -> High background power consumption -> Turn ON for Personal Hub.',
                 ),
                 Divider(height: 20),
                 _BrandTip(
                   brand: 'Samsung',
                   tip: 'App Info -> Battery -> Unrestricted. Remove from Sleeping apps.',
+                ),
+                Divider(height: 20),
+                _BrandTip(
+                  brand: 'Motorola',
+                  tip: 'App Info -> App battery usage -> Unrestricted.',
                 ),
               ],
             ),
@@ -149,14 +154,14 @@ class _PermissionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = granted ? AppColors.incomeGreen : AppColors.expenseRed;
+    final color = granted ? AppColors.income(context) : AppColors.expense(context);
     return AppCard(
       child: Row(
         children: [
           Icon(
-            granted ? Icons.check_circle_rounded : Icons.error_rounded,
+            granted ? Icons.check_circle_rounded : Icons.error_outline_rounded,
             color: color,
-            size: 28,
+            size: 24,
           ),
           const SizedBox(width: AppConstants.space12),
           Expanded(
@@ -169,10 +174,7 @@ class _PermissionCard extends StatelessWidget {
             ),
           ),
           if (!granted)
-            TextButton(
-              onPressed: onFix,
-              child: const Text('Allow'),
-            )
+            TextButton(onPressed: onFix, child: const Text('Allow'))
           else
             Text(
               'ON',

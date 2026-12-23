@@ -47,3 +47,6 @@ key.properties
 
 # Widget Preview related
 .widget_preview/
+
+# Raw personal CSV exports (never commit)
+Loop Habits CSV*/

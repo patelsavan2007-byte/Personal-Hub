@@ -1,13 +1,10 @@
+export 'amount_text.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
-import 'package:personal_hub/core/theme/app_colors.dart';
-import 'package:personal_hub/core/theme/app_text_styles.dart';
-import 'package:personal_hub/core/utils/money_helpers.dart';
+import 'package:personal_hub/core/widgets/amount_text.dart';
 
-enum AmountTone { neutral, income, expense }
-
-/// Displays integer paise with Indian grouping and tabular figures.
-/// Pairs green/red with explicit +/- signs so color is never the sole cue.
+/// Convenience wrapper rendering [AmountText] with the large amount style.
 class BigAmountText extends StatelessWidget {
   const BigAmountText({
     super.key,
@@ -28,27 +25,13 @@ class BigAmountText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final baseStyle = style ?? theme.textTheme.displaySmall;
-
-    final resolvedColor = colorOverride ??
-        switch (tone) {
-          AmountTone.income => AppColors.incomeGreen,
-          AmountTone.expense => AppColors.expenseRed,
-          AmountTone.neutral => baseStyle?.color,
-        };
-
-    final text = showSign
-        ? MoneyHelpers.formatSignedPaise(
-            paise,
-            isPositive: tone == AmountTone.income,
-            symbol: currencySymbol,
-          )
-        : MoneyHelpers.formatPaise(paise, symbol: currencySymbol);
-
-    return Text(
-      text,
-      style: AppTextStyles.tabularAmount(baseStyle, color: resolvedColor),
+    return AmountText(
+      paise: paise,
+      tone: tone,
+      showSign: showSign,
+      currencySymbol: currencySymbol,
+      style: style ?? Theme.of(context).textTheme.displaySmall,
+      colorOverride: colorOverride,
     );
   }
 }

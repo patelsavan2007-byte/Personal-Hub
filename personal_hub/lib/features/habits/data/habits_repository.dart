@@ -1,12 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/utils/date_helpers.dart';
 import 'package:personal_hub/features/habits/data/models/habit.dart';
 
 abstract interface class HabitsRepository {
   Stream<List<Habit>> watchHabits(String uid);
   Stream<List<HabitLog>> watchLogs(String uid);
-  Future<void> saveHabit(String uid, Habit habit);
-  Future<void> toggleHabitDone(String uid, String habitId, DateTime date, bool done);
+  Future<String> saveHabit(String uid, Habit habit);
+  Future<void> setArchived(String uid, String habitId, bool archived);
+  Future<void> reorderHabits(String uid, List<Habit> orderedHabits);
+  Future<void> saveLog(
+    String uid, {
+    required String habitId,
+    required DateTime date,
+    required HabitLogStatus status,
+    double? value,
+  });
   Future<void> deleteHabitWithLogs(String uid, String habitId);
 }
 
@@ -23,15 +32,19 @@ class FirestoreHabitsRepository implements HabitsRepository {
 
   @override
   Stream<List<Habit>> watchHabits(String uid) {
-    return _habitsCol(uid)
-        .orderBy('createdAt', descending: false)
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((doc) => Habit.fromMap(doc.id, doc.data()))
-              .where((h) => !h.archived)
-              .toList(),
-        );
+    return _habitsCol(uid).snapshots().map((snap) {
+      final list = snap.docs
+          .map((doc) => Habit.fromMap(doc.id, doc.data()))
+          .toList()
+        ..sort((a, b) {
+          final byOrder = a.sortOrder.compareTo(b.sortOrder);
+          if (byOrder != 0) return byOrder;
+          final tA = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final tB = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return tA.compareTo(tB);
+        });
+      return list;
+    });
   }
 
   @override
@@ -44,44 +57,68 @@ class FirestoreHabitsRepository implements HabitsRepository {
   }
 
   @override
-  Future<void> saveHabit(String uid, Habit habit) async {
-    final safeName = habit.name.trim();
-    final clamped = safeName.length <= 120 ? safeName : safeName.substring(0, 120);
+  Future<String> saveHabit(String uid, Habit habit) async {
     if (habit.id.isEmpty) {
-      await _habitsCol(uid).add({
-        ...habit.copyWith(name: clamped).toMap(),
+      final ref = await _habitsCol(uid).add({
+        ...habit.toMap(),
         'createdAt': FieldValue.serverTimestamp(),
       });
+      return ref.id;
     } else {
       await _habitsCol(uid).doc(habit.id).set(
-        habit.copyWith(name: clamped).toMap(),
-        SetOptions(merge: true),
-      );
+            habit.toMap(),
+            SetOptions(merge: true),
+          );
+      return habit.id;
     }
   }
 
   @override
-  Future<void> toggleHabitDone(
-    String uid,
-    String habitId,
-    DateTime date,
-    bool done,
-  ) async {
+  Future<void> setArchived(String uid, String habitId, bool archived) async {
+    await _habitsCol(uid).doc(habitId).set(
+      {'archived': archived},
+      SetOptions(merge: true),
+    );
+  }
+
+  @override
+  Future<void> reorderHabits(String uid, List<Habit> orderedHabits) async {
+    final batch = _firestore.batch();
+    for (var i = 0; i < orderedHabits.length; i++) {
+      batch.set(
+        _habitsCol(uid).doc(orderedHabits[i].id),
+        {'sortOrder': i},
+        SetOptions(merge: true),
+      );
+    }
+    await batch.commit();
+  }
+
+  @override
+  Future<void> saveLog(
+    String uid, {
+    required String habitId,
+    required DateTime date,
+    required HabitLogStatus status,
+    double? value,
+  }) async {
     final docId = HabitLog.docId(habitId, date);
-    await _logsCol(uid).doc(docId).set({
-      'habitId': habitId,
-      'dateKey': DateHelpers.toIsoDay(date),
-      'done': done,
-    });
+    final log = HabitLog(
+      id: docId,
+      habitId: habitId,
+      dateKey: DateHelpers.toIsoDay(date),
+      status: status,
+      value: value,
+    );
+    await _logsCol(uid).doc(docId).set(log.toMap());
   }
 
   @override
   Future<void> deleteHabitWithLogs(String uid, String habitId) async {
-    // Delete associated habit logs in batches of 400.
     while (true) {
       final snap = await _logsCol(uid)
           .where('habitId', isEqualTo: habitId)
-          .limit(400)
+          .limit(AppConstants.firestoreBatchSize)
           .get();
       if (snap.docs.isEmpty) break;
       final batch = _firestore.batch();

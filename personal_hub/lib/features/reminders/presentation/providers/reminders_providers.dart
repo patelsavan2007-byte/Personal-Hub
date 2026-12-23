@@ -3,13 +3,18 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_hub/core/errors/app_failure.dart';
 import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
+import 'package:personal_hub/core/services/sound_service.dart';
 import 'package:personal_hub/features/reminders/data/models/reminder.dart';
 import 'package:personal_hub/features/reminders/data/reminder_scheduler_service.dart';
 import 'package:personal_hub/features/reminders/data/reminders_repository.dart';
 import 'package:personal_hub/features/reminders/domain/reminder_scheduler_math.dart';
 
+final soundServiceProvider = Provider<SoundService>(
+  (ref) => SoundService(),
+);
+
 final reminderSchedulerProvider = Provider<ReminderSchedulerService>(
-  (ref) => ReminderSchedulerService(),
+  (ref) => ReminderSchedulerService(soundService: ref.watch(soundServiceProvider)),
 );
 
 final remindersRepositoryProvider = Provider<RemindersRepository>(

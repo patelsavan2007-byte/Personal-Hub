@@ -1,3 +1,5 @@
+import 'package:personal_hub/core/utils/csv_codec.dart';
+import 'package:personal_hub/core/utils/date_helpers.dart';
 import 'package:personal_hub/core/utils/money_helpers.dart';
 import 'package:personal_hub/features/friends/data/models/friend_models.dart';
 
@@ -13,28 +15,61 @@ class SettlementValidation {
   final String? errorMessage;
 }
 
-/// Pure ledger math & settlement validation (unit-testable without Firebase).
+class RunningBalanceRow {
+  const RunningBalanceRow({
+    required this.entry,
+    required this.deltaPaise,
+    required this.runningBalancePaise,
+  });
+
+  final FriendEntry entry;
+  final int deltaPaise;
+  final int runningBalancePaise;
+}
+
+/// Pure ledger math, running balances, settlement validation, and CSV statement export.
 abstract final class FriendCalculator {
+  static int deltaForEntry(FriendEntry entry) {
+    return switch (entry.type) {
+      FriendEntryType.gave => entry.amountPaise,
+      FriendEntryType.took => -entry.amountPaise,
+      FriendEntryType.received => -entry.amountPaise,
+      FriendEntryType.paid => entry.amountPaise,
+    };
+  }
+
   /// Positive = friend owes me; Negative = I owe friend; 0 = settled.
   /// Formula: sum(gave) - sum(took) - sum(received) + sum(paid).
   static int computeNetBalancePaise(List<FriendEntry> entries) {
     var net = 0;
     for (final entry in entries) {
-      switch (entry.type) {
-        case FriendEntryType.gave:
-          net += entry.amountPaise;
-        case FriendEntryType.took:
-          net -= entry.amountPaise;
-        case FriendEntryType.received:
-          net -= entry.amountPaise;
-        case FriendEntryType.paid:
-          net += entry.amountPaise;
-      }
+      net += deltaForEntry(entry);
     }
     return net;
   }
 
-  /// Computes aggregate totals across all friends for Money & Home cards.
+  /// Builds chronological running balance rows (oldest first).
+  static List<RunningBalanceRow> computeRunningBalances(
+    List<FriendEntry> entries,
+  ) {
+    final ordered = List<FriendEntry>.from(entries)
+      ..sort((a, b) => a.date.compareTo(b.date));
+    var running = 0;
+    final rows = <RunningBalanceRow>[];
+    for (final e in ordered) {
+      final delta = deltaForEntry(e);
+      running += delta;
+      rows.add(
+        RunningBalanceRow(
+          entry: e,
+          deltaPaise: delta,
+          runningBalancePaise: running,
+        ),
+      );
+    }
+    return rows;
+  }
+
   static ({int youWillGetPaise, int youWillGivePaise}) computeTotals(
     Map<String, int> netByFriend,
   ) {
@@ -50,7 +85,6 @@ abstract final class FriendCalculator {
     return (youWillGetPaise: willGet, youWillGivePaise: willGive);
   }
 
-  /// Validates a full or partial settlement against the current net balance.
   static SettlementValidation validateSettlement({
     required int currentNetPaise,
     required int settlementAmountPaise,
@@ -81,7 +115,6 @@ abstract final class FriendCalculator {
     );
   }
 
-  /// Builds a polite balance reminder message for sharing.
   static String buildReminderMessage({
     required String friendName,
     required int netBalancePaise,
@@ -92,10 +125,32 @@ abstract final class FriendCalculator {
       symbol: currencySymbol,
     );
     if (netBalancePaise > 0) {
-      return 'Hi $friendName, a gentle reminder about $amount pending in my Personal Hub ledger. Thank you!';
+      return 'Hi $friendName, a reminder that $amount is pending in my ledger.';
     } else if (netBalancePaise < 0) {
-      return 'Hi $friendName, just noting that I owe you $amount. I will settle up soon!';
+      return 'Hi $friendName, noting that I owe you $amount. I will settle up soon.';
     }
-    return 'Hi $friendName, we are all settled up!';
+    return 'Hi $friendName, our ledger balance is settled.';
+  }
+
+  /// Exports a friend's statement as RFC 4180 CSV with a running balance column.
+  static String buildStatementCsv({
+    required Friend friend,
+    required List<FriendEntry> entries,
+  }) {
+    final runningRows = computeRunningBalances(entries);
+    final rows = <List<String>>[
+      ['date', 'friend', 'type', 'amount', 'delta', 'running_balance', 'note'],
+      for (final r in runningRows)
+        [
+          DateHelpers.formatIsoWithOffset(r.entry.date),
+          friend.name,
+          r.entry.type.name,
+          MoneyHelpers.formatRupeesPlain(r.entry.amountPaise),
+          MoneyHelpers.formatRupeesPlain(r.deltaPaise),
+          MoneyHelpers.formatRupeesPlain(r.runningBalancePaise),
+          r.entry.note,
+        ],
+    ];
+    return CsvCodec.encode(rows, rawNumericColumns: {3, 4, 5});
   }
 }

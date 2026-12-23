@@ -6,11 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/theme/app_theme.dart';
 import 'package:personal_hub/core/theme/theme_provider.dart';
+import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
 import 'package:personal_hub/features/reminders/presentation/providers/reminders_providers.dart';
 import 'package:personal_hub/features/reminders/presentation/screens/alarm_ring_screen.dart';
 import 'package:personal_hub/router.dart';
 
-/// Root Material 3 widget wired to Riverpod theme, GoRouter, reminder sync, and alarm screen.
+/// Root Material 3 widget wired to V2 theme, GoRouter, migration, and reminders.
 class PersonalHubApp extends ConsumerStatefulWidget {
   const PersonalHubApp({super.key});
 
@@ -46,7 +47,7 @@ class _PersonalHubAppState extends ConsumerState<PersonalHubApp> {
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final router = ref.watch(appRouterProvider);
-    // Keep Firestore reminders mirrored to the phone scheduler while signed in.
+    ref.watch(schemaMigrationEffectProvider);
     ref.watch(reminderSyncEffectProvider);
 
     return MaterialApp.router(

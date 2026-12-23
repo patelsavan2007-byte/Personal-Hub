@@ -7,8 +7,8 @@ import 'package:personal_hub/core/errors/app_failure.dart';
 import 'package:personal_hub/core/services/reminder_cleanup_service.dart';
 import 'package:personal_hub/features/auth/data/auth_repository.dart';
 import 'package:personal_hub/features/auth/data/user_bootstrap_repository.dart';
+import 'package:personal_hub/features/migration/data/schema_v2_migrator.dart';
 
-/// Outcome returned when a guest tries to upgrade to a Google account.
 sealed class GuestLinkResult {
   const GuestLinkResult();
 }
@@ -53,6 +53,10 @@ final userBootstrapRepositoryProvider = Provider<UserBootstrapRepository>(
   (ref) => FirestoreUserBootstrapRepository(ref.watch(firestoreProvider)),
 );
 
+final schemaV2MigratorProvider = Provider<SchemaV2Migrator>(
+  (ref) => SchemaV2Migrator(ref.watch(firestoreProvider)),
+);
+
 /// Emits the live Firebase Auth user (null when signed out).
 final authStateProvider = StreamProvider<User?>(
   (ref) => ref.watch(authRepositoryProvider).authStateChanges(),
@@ -68,7 +72,13 @@ final isGuestProvider = Provider<bool>((ref) {
   return ref.watch(authStateProvider).asData?.value?.isAnonymous ?? false;
 });
 
-/// Handles Google sign-in, guest sign-in, guest->Google upgrade, and sign-out.
+/// Runs the idempotent schema v1 to v2 migration once per signed-in user.
+final schemaMigrationEffectProvider = FutureProvider<bool>((ref) async {
+  final uid = ref.watch(currentUserIdProvider);
+  if (uid == null) return false;
+  return ref.read(schemaV2MigratorProvider).migrateToV2(uid);
+});
+
 class AuthController extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
@@ -87,6 +97,7 @@ class AuthController extends AsyncNotifier<void> {
             email: user.email ?? '',
             photoUrl: user.photoURL,
           );
+      await ref.read(schemaV2MigratorProvider).migrateToV2(user.uid);
       state = const AsyncData(null);
     } catch (error, stack) {
       final failure = FailureMapper.fromException(error);
@@ -114,7 +125,6 @@ class AuthController extends AsyncNotifier<void> {
     }
   }
 
-  /// Links the current guest UID to a Google account so all guest data stays intact.
   Future<GuestLinkResult> linkGuestWithGoogle() async {
     state = const AsyncLoading();
     try {
@@ -142,7 +152,6 @@ class AuthController extends AsyncNotifier<void> {
     }
   }
 
-  /// Discards the guest's local/cloud data and signs into the existing Google account.
   Future<void> switchGuestToGoogleCredential(AuthCredential credential) async {
     state = const AsyncLoading();
     try {
@@ -163,6 +172,7 @@ class AuthController extends AsyncNotifier<void> {
           email: googleUser.email ?? '',
           photoUrl: googleUser.photoURL,
         );
+        await ref.read(schemaV2MigratorProvider).migrateToV2(googleUser.uid);
       }
       state = const AsyncData(null);
     } catch (error, stack) {
@@ -170,7 +180,6 @@ class AuthController extends AsyncNotifier<void> {
     }
   }
 
-  /// Signs out a regular Google user and cancels all local reminders.
   Future<void> signOutGoogle() async {
     state = const AsyncLoading();
     try {
@@ -182,7 +191,6 @@ class AuthController extends AsyncNotifier<void> {
     }
   }
 
-  /// Deletes all Firestore guest data, cancels reminders, and deletes the anonymous auth user.
   Future<void> signOutGuestAndDeleteData() async {
     state = const AsyncLoading();
     try {
@@ -201,6 +209,36 @@ class AuthController extends AsyncNotifier<void> {
       state = const AsyncData(null);
     } catch (error, stack) {
       state = AsyncError(FailureMapper.fromException(error), stack);
+    }
+  }
+
+  /// Deletes a signed-in Google user's Firestore data and Auth account.
+  Future<void> deleteGoogleAccount() async {
+    state = const AsyncLoading();
+    try {
+      final authRepo = ref.read(authRepositoryProvider);
+      final user = authRepo.currentUser;
+      if (user == null) {
+        state = const AsyncData(null);
+        return;
+      }
+      // Re-authenticate via Google credential to avoid requires-recent-login.
+      final freshUser = await authRepo.signInWithGoogle();
+      if (freshUser == null) {
+        state = const AsyncData(null);
+        return;
+      }
+      await ref.read(reminderCleanupServiceProvider).cancelAll();
+      await ref.read(userBootstrapRepositoryProvider).deleteAllUserData(freshUser.uid);
+      await authRepo.deleteCurrentAuthUser();
+      state = const AsyncData(null);
+    } catch (error, stack) {
+      final failure = FailureMapper.fromException(error);
+      if (failure.isCancelled) {
+        state = const AsyncData(null);
+        return;
+      }
+      state = AsyncError(failure, stack);
     }
   }
 }

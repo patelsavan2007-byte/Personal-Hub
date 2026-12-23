@@ -5,7 +5,7 @@ import 'package:personal_hub/core/theme/app_colors.dart';
 import 'package:personal_hub/core/widgets/app_card.dart';
 import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
 
-/// Shared helper to link a guest session to Google and handle existing-account conflicts.
+/// Shared helper to link a guest session to Google and handle account conflicts.
 Future<void> runGuestUpgradeFlow(BuildContext context, WidgetRef ref) async {
   final result = await ref.read(authControllerProvider.notifier).linkGuestWithGoogle();
   if (!context.mounted) return;
@@ -14,8 +14,7 @@ Future<void> runGuestUpgradeFlow(BuildContext context, WidgetRef ref) async {
     case GuestLinkSucceeded():
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Signed in with Google. All your data is now saved permanently!'),
-          behavior: SnackBarBehavior.floating,
+          content: Text('Signed in with Google. Your data is now saved to your account.'),
         ),
       );
     case GuestLinkCancelled():
@@ -34,7 +33,10 @@ Future<void> runGuestUpgradeFlow(BuildContext context, WidgetRef ref) async {
               child: const Text('Stay as guest'),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.expenseRed),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.expense(ctx),
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('Switch account'),
             ),
@@ -48,15 +50,12 @@ Future<void> runGuestUpgradeFlow(BuildContext context, WidgetRef ref) async {
       }
     case GuestLinkFailed(:final failure):
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(failure.message),
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(failure.message)),
       );
   }
 }
 
-/// Shared sign-out flow: shows a destructive warning dialog for guests.
+/// Shared sign-out flow: warns guests before deleting their data.
 Future<void> runSignOutFlow(BuildContext context, WidgetRef ref) async {
   final isGuest = ref.read(isGuestProvider);
   if (!isGuest) {
@@ -78,7 +77,7 @@ Future<void> runSignOutFlow(BuildContext context, WidgetRef ref) async {
         ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop('signout'),
-          style: TextButton.styleFrom(foregroundColor: AppColors.expenseRed),
+          style: TextButton.styleFrom(foregroundColor: AppColors.expense(ctx)),
           child: const Text('Sign out anyway'),
         ),
         FilledButton(
@@ -97,16 +96,18 @@ Future<void> runSignOutFlow(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Small warning banner shown on Home when the user is in guest mode.
+/// Rectangular warning banner shown on Home when the user is in guest mode.
 class GuestModeBanner extends ConsumerWidget {
   const GuestModeBanner({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isLoading = ref.watch(authControllerProvider).isLoading;
+    final warn = AppColors.warning(context);
 
     return AppCard(
-      backgroundColor: AppColors.warningAmber.withValues(alpha: 0.14),
+      borderColor: warn,
+      backgroundColor: warn.withValues(alpha: 0.12),
       padding: const EdgeInsets.symmetric(
         horizontal: AppConstants.space12,
         vertical: AppConstants.space8,
@@ -114,18 +115,13 @@ class GuestModeBanner extends ConsumerWidget {
       onTap: isLoading ? null : () => runGuestUpgradeFlow(context, ref),
       child: Row(
         children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: AppColors.warningAmber,
-            size: 20,
-          ),
+          Icon(Icons.warning_amber_rounded, color: warn, size: 20),
           const SizedBox(width: AppConstants.space8),
           Expanded(
             child: Text(
-              'Guest mode: data not saved permanently. Sign in with Google',
+              'Guest mode. Data is stored only on this phone and can be lost. Sign in with Google to keep it.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w500,
                   ),
             ),
           ),

@@ -23,13 +23,18 @@ final friendEntriesStreamProvider = StreamProvider<List<FriendEntry>>((ref) {
   return ref.watch(friendsRepositoryProvider).watchEntries(uid);
 });
 
-/// Groups entries per friend ID and computes net balance for each friend.
-final friendNetBalancesProvider = Provider<Map<String, int>>((ref) {
+final friendEntriesByIdProvider =
+    Provider<Map<String, List<FriendEntry>>>((ref) {
   final entries = ref.watch(friendEntriesStreamProvider).asData?.value ?? const [];
   final grouped = <String, List<FriendEntry>>{};
   for (final e in entries) {
     grouped.putIfAbsent(e.friendId, () => []).add(e);
   }
+  return grouped;
+});
+
+final friendNetBalancesProvider = Provider<Map<String, int>>((ref) {
+  final grouped = ref.watch(friendEntriesByIdProvider);
   return {
     for (final item in grouped.entries)
       item.key: FriendCalculator.computeNetBalancePaise(item.value),
@@ -45,12 +50,14 @@ class FriendsController extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  Future<AppFailure?> addFriend(String name) async {
+  Future<AppFailure?> addFriend(String name, {String phone = ''}) async {
     final uid = ref.read(currentUserIdProvider);
     if (uid == null) return const AppFailure(message: 'Please sign in first.');
     state = const AsyncLoading();
     try {
-      await ref.read(friendsRepositoryProvider).addFriend(uid, name);
+      await ref
+          .read(friendsRepositoryProvider)
+          .addFriend(uid, name, phone: phone);
       state = const AsyncData(null);
       return null;
     } catch (e) {
@@ -60,12 +67,28 @@ class FriendsController extends AsyncNotifier<void> {
     }
   }
 
-  Future<AppFailure?> addEntry(FriendEntry entry) async {
+  Future<AppFailure?> updateFriend(Friend friend) async {
+    final uid = ref.read(currentUserIdProvider);
+    if (uid == null) return const AppFailure(message: 'Please sign in first.');
+    try {
+      await ref.read(friendsRepositoryProvider).updateFriend(uid, friend);
+      return null;
+    } catch (e) {
+      return FailureMapper.fromException(e);
+    }
+  }
+
+  Future<AppFailure?> saveEntry(FriendEntry entry) async {
     final uid = ref.read(currentUserIdProvider);
     if (uid == null) return const AppFailure(message: 'Please sign in first.');
     state = const AsyncLoading();
     try {
-      await ref.read(friendsRepositoryProvider).addEntry(uid, entry);
+      final repo = ref.read(friendsRepositoryProvider);
+      if (entry.id.isEmpty) {
+        await repo.addEntry(uid, entry);
+      } else {
+        await repo.updateEntry(uid, entry);
+      }
       state = const AsyncData(null);
       return null;
     } catch (e) {
@@ -75,10 +98,14 @@ class FriendsController extends AsyncNotifier<void> {
     }
   }
 
-  Future<void> deleteEntry(String entryId) async {
+  Future<AppFailure?> addEntry(FriendEntry entry) => saveEntry(entry);
+
+  Future<void> deleteEntry(String friendId, String entryId) async {
     final uid = ref.read(currentUserIdProvider);
     if (uid == null) return;
-    await ref.read(friendsRepositoryProvider).deleteEntry(uid, entryId);
+    await ref
+        .read(friendsRepositoryProvider)
+        .deleteEntry(uid, friendId, entryId);
   }
 
   Future<void> deleteFriend(String friendId) async {

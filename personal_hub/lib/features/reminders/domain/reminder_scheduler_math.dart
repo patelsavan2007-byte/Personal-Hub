@@ -21,21 +21,42 @@ abstract final class ReminderSchedulerMath {
       return reminder.dateTime.isAfter(now) ? reminder.dateTime : null;
     }
 
-    // Daily repeat: fire at the saved hour:minute today if still ahead, else tomorrow.
-    final todayFire = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      reminder.dateTime.hour,
-      reminder.dateTime.minute,
-    );
-    if (todayFire.isAfter(now)) return todayFire;
-    return DateTime(
-      now.year,
-      now.month,
-      now.day + 1,
-      reminder.dateTime.hour,
-      reminder.dateTime.minute,
-    );
+    if (reminder.repeat == ReminderRepeat.daily) {
+      final todayFire = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        reminder.dateTime.hour,
+        reminder.dateTime.minute,
+      );
+      if (todayFire.isAfter(now)) return todayFire;
+      return DateTime(
+        now.year,
+        now.month,
+        now.day + 1,
+        reminder.dateTime.hour,
+        reminder.dateTime.minute,
+      );
+    }
+
+    // Weekly repeat on selected weekdays (1=Mon..7=Sun).
+    final daySet = reminder.weekdays.isNotEmpty
+        ? reminder.weekdays.where((d) => d >= 1 && d <= 7).toSet()
+        : {reminder.dateTime.weekday};
+    if (daySet.isEmpty) return null;
+
+    for (var offset = 0; offset <= 7; offset++) {
+      final candidate = DateTime(
+        now.year,
+        now.month,
+        now.day + offset,
+        reminder.dateTime.hour,
+        reminder.dateTime.minute,
+      );
+      if (daySet.contains(candidate.weekday) && candidate.isAfter(now)) {
+        return candidate;
+      }
+    }
+    return null;
   }
 }

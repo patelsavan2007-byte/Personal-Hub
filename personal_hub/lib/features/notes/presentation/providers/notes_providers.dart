@@ -15,5 +15,11 @@ final notesStreamProvider = StreamProvider<List<Note>>((ref) {
 
 final pinnedNotesProvider = Provider<List<Note>>((ref) {
   final notes = ref.watch(notesStreamProvider).asData?.value ?? const [];
-  return notes.where((n) => n.pinned).toList();
+  return notes.where((n) => n.pinned && !n.archived).toList();
+});
+
+final recentActiveNotesProvider = Provider<List<Note>>((ref) {
+  final notes = ref.watch(notesStreamProvider).asData?.value ?? const [];
+  final active = notes.where((n) => !n.archived).toList();
+  return active.take(3).toList();
 });

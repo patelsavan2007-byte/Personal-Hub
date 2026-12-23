@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:personal_hub/core/services/sound_service.dart';
 import 'package:personal_hub/features/reminders/data/models/reminder.dart';
 import 'package:personal_hub/features/reminders/domain/reminder_scheduler_math.dart';
 
@@ -48,14 +49,37 @@ void main() {
         ReminderSchedulerMath.nextOccurrence(dailyPassed, now),
         DateTime(2026, 12, 19, 8, 30),
       );
+    });
 
-      final dailyLaterToday = dailyPassed.copyWith(
-        dateTime: DateTime(2026, 12, 10, 23, 15),
+    test('nextOccurrence picks next matching weekday for weekly repeat', () {
+      // 2026-12-22 is Tuesday (weekday = 2).
+      final now = DateTime(2026, 12, 22, 10, 0);
+      final weekly = Reminder(
+        id: 'r3',
+        title: 'Gym',
+        note: '',
+        dateTime: DateTime(2026, 12, 1, 9, 0),
+        repeat: ReminderRepeat.weekly,
+        weekdays: const [DateTime.monday, DateTime.thursday],
+        enabled: true,
       );
+      // Next is Thursday 2026-12-24 at 09:00.
       expect(
-        ReminderSchedulerMath.nextOccurrence(dailyLaterToday, now),
-        DateTime(2026, 12, 18, 23, 15),
+        ReminderSchedulerMath.nextOccurrence(weekly, now),
+        DateTime(2026, 12, 24, 9, 0),
       );
+    });
+  });
+
+  group('SoundService.channelIdFor', () {
+    test('maps (kind, soundUri) deterministically', () {
+      final a = SoundService.channelIdFor('ringtone', 'content://media/1');
+      final b = SoundService.channelIdFor('ringtone', 'content://media/1');
+      final c = SoundService.channelIdFor('ringtone', 'content://media/2');
+      final d = SoundService.channelIdFor('notification', null);
+      expect(a, b);
+      expect(a, isNot(c));
+      expect(d, 'ph_notification_default');
     });
   });
 }

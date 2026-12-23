@@ -1,0 +1,255 @@
+{
+  "source": "khatabook.csv + export_22_12_26_951.csv (deduplicated)",
+  "categories": [
+    {
+      "id": "exp_telephone",
+      "name": "Telephone",
+      "type": "expense",
+      "iconKey": "phone_android",
+      "colorValue": 4281247902
+    },
+    {
+      "id": "exp_beauty",
+      "name": "Beauty",
+      "type": "expense",
+      "iconKey": "favorite",
+      "colorValue": 4292434810
+    },
+    {
+      "id": "exp_education",
+      "name": "Education",
+      "type": "expense",
+      "iconKey": "school",
+      "colorValue": 4284131830
+    },
+    {
+      "id": "exp_payable",
+      "name": "Payable",
+      "type": "expense",
+      "iconKey": "receipt_long",
+      "colorValue": 4293238586
+    },
+    {
+      "id": "exp_social",
+      "name": "Social",
+      "type": "expense",
+      "iconKey": "celebration",
+      "colorValue": 4292434810
+    },
+    {
+      "id": "exp_transportation",
+      "name": "Transportation",
+      "type": "expense",
+      "iconKey": "directions_bus",
+      "colorValue": 4281903559
+    },
+    {
+      "id": "exp_grocery",
+      "name": "Grocery",
+      "type": "expense",
+      "iconKey": "shopping_bag",
+      "colorValue": 4283215741
+    },
+    {
+      "id": "exp_health",
+      "name": "Health",
+      "type": "expense",
+      "iconKey": "favorite",
+      "colorValue": 4283215741
+    }
+  ],
+  "transactions": [
+    {
+      "id": "khata_202611_01",
+      "type": "expense",
+      "amountPaise": 14000,
+      "category": "Transportation",
+      "note": "bus ticket (Cash)",
+      "dateIso": "2026-11-11T18:11:00"
+    },
+    {
+      "id": "khata_202611_02",
+      "type": "expense",
+      "amountPaise": 2000,
+      "category": "Transportation",
+      "note": "riksha (Cash)",
+      "dateIso": "2026-11-20T18:11:00"
+    },
+    {
+      "id": "khata_202611_03",
+      "type": "expense",
+      "amountPaise": 7000,
+      "category": "Health",
+      "note": "medicine bee (Cash)",
+      "dateIso": "2026-11-20T18:12:00"
+    },
+    {
+      "id": "khata_202611_04",
+      "type": "expense",
+      "amountPaise": 15000,
+      "category": "Food",
+      "note": "mahadev cha dud (UPI)",
+      "dateIso": "2026-11-26T18:12:00"
+    },
+    {
+      "id": "khata_202611_05",
+      "type": "expense",
+      "amountPaise": 5000,
+      "category": "Food",
+      "note": "chatpati (UPI)",
+      "dateIso": "2026-11-28T18:13:00"
+    },
+    {
+      "id": "khata_202611_06",
+      "type": "expense",
+      "amountPaise": 6000,
+      "category": "Grocery",
+      "note": "bathroom air freshener (Cash)",
+      "dateIso": "2026-11-28T18:16:00"
+    },
+    {
+      "id": "khata_202611_07",
+      "type": "expense",
+      "amountPaise": 5500,
+      "category": "Grocery",
+      "note": "colgate (Cash)",
+      "dateIso": "2026-11-29T18:17:00"
+    },
+    {
+      "id": "khata_202611_08",
+      "type": "expense",
+      "amountPaise": 18000,
+      "category": "Beauty",
+      "note": "Cetaphil cleanser (Cash)",
+      "dateIso": "2026-11-30T18:14:00"
+    },
+    {
+      "id": "khata_202611_09",
+      "type": "expense",
+      "amountPaise": 4500,
+      "category": "Education",
+      "note": "xerox (Cash)",
+      "dateIso": "2026-11-30T18:18:00"
+    },
+    {
+      "id": "khata_202612_01",
+      "type": "expense",
+      "amountPaise": 20000,
+      "category": "Telephone",
+      "note": "Hari dada (UPI)",
+      "dateIso": "2026-12-01T18:07:00"
+    },
+    {
+      "id": "khata_202612_02",
+      "type": "expense",
+      "amountPaise": 23100,
+      "category": "Beauty",
+      "note": "minimalist 5% facewash (UPI)",
+      "dateIso": "2026-12-01T18:09:00"
+    },
+    {
+      "id": "khata_202612_03",
+      "type": "expense",
+      "amountPaise": 28700,
+      "category": "Telephone",
+      "note": "B Cover (UPI)",
+      "dateIso": "2026-12-01T18:10:00"
+    },
+    {
+      "id": "khata_202612_04",
+      "type": "expense",
+      "amountPaise": 6000,
+      "category": "Food",
+      "note": "aalupuri (UPI)",
+      "dateIso": "2026-12-04T18:21:00"
+    },
+    {
+      "id": "khata_202612_05",
+      "type": "expense",
+      "amountPaise": 1000,
+      "category": "Food",
+      "note": "chai (UPI)",
+      "dateIso": "2026-12-04T18:21:00"
+    },
+    {
+      "id": "khata_202612_06",
+      "type": "expense",
+      "amountPaise": 4000,
+      "category": "Food",
+      "note": "padika (UPI)",
+      "dateIso": "2026-12-04T18:21:00"
+    },
+    {
+      "id": "khata_202612_07",
+      "type": "expense",
+      "amountPaise": 7000,
+      "category": "Education",
+      "note": "xerox reports (UPI)",
+      "dateIso": "2026-12-05T12:35:00"
+    },
+    {
+      "id": "khata_202612_08",
+      "type": "expense",
+      "amountPaise": 6000,
+      "category": "Payable",
+      "note": "jeel xerox (Pending)",
+      "dateIso": "2026-12-05T12:36:00"
+    },
+    {
+      "id": "khata_202612_09",
+      "type": "expense",
+      "amountPaise": 5000,
+      "category": "Food",
+      "note": "karm birthday cake (UPI)",
+      "dateIso": "2026-12-08T12:12:00"
+    },
+    {
+      "id": "khata_202612_10",
+      "type": "expense",
+      "amountPaise": 11000,
+      "category": "Food",
+      "note": "3soda,kitkat,shampu,chvingam (UPI)",
+      "dateIso": "2026-12-09T12:12:00"
+    },
+    {
+      "id": "khata_202612_11",
+      "type": "expense",
+      "amountPaise": 2000,
+      "category": "Food",
+      "note": "chai (UPI)",
+      "dateIso": "2026-12-12T17:06:00"
+    },
+    {
+      "id": "khata_202612_12",
+      "type": "expense",
+      "amountPaise": 4000,
+      "category": "Food",
+      "note": "chai,padika (UPI)",
+      "dateIso": "2026-12-14T18:10:00"
+    },
+    {
+      "id": "khata_202612_13",
+      "type": "expense",
+      "amountPaise": 7000,
+      "category": "Social",
+      "note": "lassi child (UPI)",
+      "dateIso": "2026-12-20T23:13:00"
+    },
+    {
+      "id": "khata_202612_14",
+      "type": "expense",
+      "amountPaise": 6000,
+      "category": "Food",
+      "note": "cake (Cash)",
+      "dateIso": "2026-12-20T23:13:00"
+    },
+    {
+      "id": "khata_202612_15",
+      "type": "expense",
+      "amountPaise": 6000,
+      "category": "Shopping",
+      "note": "ful(reket) (Cash)",
+      "dateIso": "2026-12-20T23:14:00"
+    }
+  ]
+}

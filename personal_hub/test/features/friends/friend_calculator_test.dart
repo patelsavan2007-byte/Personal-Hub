@@ -4,42 +4,60 @@ import 'package:personal_hub/features/friends/domain/friend_calculator.dart';
 
 void main() {
   group('FriendCalculator', () {
+    final entries = [
+      FriendEntry(
+        id: '1',
+        friendId: 'f1',
+        type: FriendEntryType.gave,
+        amountPaise: 100000,
+        note: 'Loan',
+        date: DateTime(2026, 12, 1),
+      ),
+      FriendEntry(
+        id: '2',
+        friendId: 'f1',
+        type: FriendEntryType.took,
+        amountPaise: 20000,
+        note: 'Snack',
+        date: DateTime(2026, 12, 2),
+      ),
+      FriendEntry(
+        id: '3',
+        friendId: 'f1',
+        type: FriendEntryType.received,
+        amountPaise: 30000,
+        note: 'UPI',
+        date: DateTime(2026, 12, 3),
+      ),
+      FriendEntry(
+        id: '4',
+        friendId: 'f1',
+        type: FriendEntryType.paid,
+        amountPaise: 10000,
+        note: 'Cash',
+        date: DateTime(2026, 12, 4),
+      ),
+    ];
+
     test('computes net balance as gave - took - received + paid', () {
-      final entries = [
-        FriendEntry(
-          id: '1',
-          friendId: 'f1',
-          type: FriendEntryType.gave,
-          amountPaise: 100000, // +1000
-          note: '',
-          date: DateTime(2026, 12, 1),
-        ),
-        FriendEntry(
-          id: '2',
-          friendId: 'f1',
-          type: FriendEntryType.took,
-          amountPaise: 20000, // -200
-          note: '',
-          date: DateTime(2026, 12, 2),
-        ),
-        FriendEntry(
-          id: '3',
-          friendId: 'f1',
-          type: FriendEntryType.received,
-          amountPaise: 30000, // -300
-          note: '',
-          date: DateTime(2026, 12, 3),
-        ),
-        FriendEntry(
-          id: '4',
-          friendId: 'f1',
-          type: FriendEntryType.paid,
-          amountPaise: 10000, // +100
-          note: '',
-          date: DateTime(2026, 12, 4),
-        ),
-      ];
       expect(FriendCalculator.computeNetBalancePaise(entries), 60000);
+    });
+
+    test('computes running balances and CSV statement export', () {
+      final rows = FriendCalculator.computeRunningBalances(entries);
+      expect(rows.map((r) => r.runningBalancePaise).toList(), [
+        100000,
+        80000,
+        50000,
+        60000,
+      ]);
+
+      final csv = FriendCalculator.buildStatementCsv(
+        friend: const Friend(id: 'f1', name: 'Rohan'),
+        entries: entries,
+      );
+      expect(csv, contains('running_balance'));
+      expect(csv, contains('600.00'));
     });
 
     test('validates settlements accurately', () {

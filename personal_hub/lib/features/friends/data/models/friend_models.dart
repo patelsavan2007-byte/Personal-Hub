@@ -23,38 +23,61 @@ enum FriendEntryType {
       };
 }
 
-/// Friend profile stored at `users/{uid}/friends/{friendId}`.
+/// Friend profile stored at users/{uid}/friends/{friendId}.
 class Friend {
   const Friend({
     required this.id,
     required this.name,
+    this.phone = '',
+    this.lastActivityAt,
     this.createdAt,
   });
 
   final String id;
   final String name;
+  final String phone;
+  final DateTime? lastActivityAt;
   final DateTime? createdAt;
 
   factory Friend.fromMap(String id, Map<String, dynamic> map) {
     return Friend(
       id: id,
       name: (map['name'] as String?) ?? 'Friend',
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : null,
+      phone: (map['phone'] as String?) ?? '',
+      lastActivityAt: _parseDate(map['lastActivityAt']),
+      createdAt: _parseDate(map['createdAt']),
     );
   }
 
   Map<String, dynamic> toMap() {
     final safeName = name.trim();
+    final safePhone = phone.trim();
     return {
       'name': safeName.length <= 120 ? safeName : safeName.substring(0, 120),
+      'phone': safePhone.length <= 40 ? safePhone : safePhone.substring(0, 40),
+      if (lastActivityAt != null)
+        'lastActivityAt': Timestamp.fromDate(lastActivityAt!),
     };
+  }
+
+  Friend copyWith({
+    String? id,
+    String? name,
+    String? phone,
+    DateTime? lastActivityAt,
+  }) {
+    return Friend(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
+      lastActivityAt: lastActivityAt ?? this.lastActivityAt,
+      createdAt: createdAt,
+    );
   }
 }
 
-/// Ledger entry stored at `users/{uid}/friendEntries/{entryId}`.
-/// `amountPaise` is always positive int paise.
+/// Ledger entry stored at users/{uid}/friendEntries/{entryId}.
+/// amountPaise is always positive int paise.
 class FriendEntry {
   const FriendEntry({
     required this.id,
@@ -81,12 +104,8 @@ class FriendEntry {
       type: FriendEntryType.fromString(map['type'] as String?),
       amountPaise: (map['amountPaise'] as num?)?.toInt() ?? 0,
       note: (map['note'] as String?) ?? '',
-      date: map['date'] is Timestamp
-          ? (map['date'] as Timestamp).toDate()
-          : DateTime.now(),
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : null,
+      date: _parseDate(map['date']) ?? DateTime.now(),
+      createdAt: _parseDate(map['createdAt']),
     );
   }
 
@@ -100,4 +119,30 @@ class FriendEntry {
       'date': Timestamp.fromDate(date),
     };
   }
+
+  FriendEntry copyWith({
+    String? id,
+    String? friendId,
+    FriendEntryType? type,
+    int? amountPaise,
+    String? note,
+    DateTime? date,
+  }) {
+    return FriendEntry(
+      id: id ?? this.id,
+      friendId: friendId ?? this.friendId,
+      type: type ?? this.type,
+      amountPaise: amountPaise ?? this.amountPaise,
+      note: note ?? this.note,
+      date: date ?? this.date,
+      createdAt: createdAt,
+    );
+  }
+}
+
+DateTime? _parseDate(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  return null;
 }

@@ -2,38 +2,40 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum AppThemeSetting {
-  system,
+  dark,
   light,
-  dark;
+  system;
 
   static AppThemeSetting fromString(String? value) {
     return switch (value) {
       'light' => AppThemeSetting.light,
-      'dark' => AppThemeSetting.dark,
-      _ => AppThemeSetting.system,
+      'system' => AppThemeSetting.system,
+      _ => AppThemeSetting.dark,
     };
   }
 
   ThemeMode toFlutterThemeMode() {
     return switch (this) {
-      AppThemeSetting.light => ThemeMode.light,
       AppThemeSetting.dark => ThemeMode.dark,
+      AppThemeSetting.light => ThemeMode.light,
       AppThemeSetting.system => ThemeMode.system,
     };
   }
 }
 
-/// User preferences stored inside `users/{uid}.settings`.
+/// User preferences stored inside users/{uid}.settings.
 class UserSettings {
   const UserSettings({
     this.currency = 'INR',
-    this.themeMode = AppThemeSetting.system,
+    this.themeMode = AppThemeSetting.dark,
     this.weekStartsOn = DateTime.monday,
+    this.defaultAccountId,
   });
 
   final String currency;
   final AppThemeSetting themeMode;
   final int weekStartsOn;
+  final String? defaultAccountId;
 
   factory UserSettings.fromMap(Map<String, dynamic>? map) {
     if (map == null) return const UserSettings();
@@ -44,6 +46,7 @@ class UserSettings {
       weekStartsOn: (rawWeekStart == DateTime.sunday)
           ? DateTime.sunday
           : DateTime.monday,
+      defaultAccountId: map['defaultAccountId'] as String?,
     );
   }
 
@@ -52,6 +55,7 @@ class UserSettings {
       'currency': currency,
       'themeMode': themeMode.name,
       'weekStartsOn': weekStartsOn,
+      'defaultAccountId': defaultAccountId,
     };
   }
 
@@ -59,17 +63,18 @@ class UserSettings {
     String? currency,
     AppThemeSetting? themeMode,
     int? weekStartsOn,
+    String? defaultAccountId,
   }) {
     return UserSettings(
       currency: currency ?? this.currency,
       themeMode: themeMode ?? this.themeMode,
       weekStartsOn: weekStartsOn ?? this.weekStartsOn,
+      defaultAccountId: defaultAccountId ?? this.defaultAccountId,
     );
   }
 }
 
-/// Profile document stored at `users/{uid}`.
-/// `openingBalancePaise` is always an integer in paise (Rs 1 = 100 paise).
+/// Profile document stored at users/{uid}.
 class UserProfile {
   const UserProfile({
     required this.uid,
@@ -77,6 +82,8 @@ class UserProfile {
     required this.email,
     this.photoUrl,
     this.openingBalancePaise = 0,
+    this.monthlyBudgetPaise,
+    this.schemaVersion = 1,
     this.createdAt,
     this.lastLoginAt,
     this.settings = const UserSettings(),
@@ -87,6 +94,8 @@ class UserProfile {
   final String email;
   final String? photoUrl;
   final int openingBalancePaise;
+  final int? monthlyBudgetPaise;
+  final int schemaVersion;
   final DateTime? createdAt;
   final DateTime? lastLoginAt;
   final UserSettings settings;
@@ -107,6 +116,8 @@ class UserProfile {
       email: (map['email'] as String?) ?? '',
       photoUrl: map['photoUrl'] as String?,
       openingBalancePaise: (map['openingBalancePaise'] as num?)?.toInt() ?? 0,
+      monthlyBudgetPaise: (map['monthlyBudgetPaise'] as num?)?.toInt(),
+      schemaVersion: (map['schemaVersion'] as num?)?.toInt() ?? 1,
       createdAt: _parseTimestamp(map['createdAt']),
       lastLoginAt: _parseTimestamp(map['lastLoginAt']),
       settings: UserSettings.fromMap(
@@ -123,6 +134,8 @@ class UserProfile {
       'email': email,
       'photoUrl': photoUrl,
       'openingBalancePaise': openingBalancePaise,
+      'monthlyBudgetPaise': monthlyBudgetPaise,
+      'schemaVersion': schemaVersion,
       'settings': settings.toMap(),
     };
   }
@@ -132,8 +145,9 @@ class UserProfile {
     String? email,
     String? photoUrl,
     int? openingBalancePaise,
-    DateTime? createdAt,
-    DateTime? lastLoginAt,
+    int? monthlyBudgetPaise,
+    bool clearMonthlyBudget = false,
+    int? schemaVersion,
     UserSettings? settings,
   }) {
     return UserProfile(
@@ -142,8 +156,12 @@ class UserProfile {
       email: email ?? this.email,
       photoUrl: photoUrl ?? this.photoUrl,
       openingBalancePaise: openingBalancePaise ?? this.openingBalancePaise,
-      createdAt: createdAt ?? this.createdAt,
-      lastLoginAt: lastLoginAt ?? this.lastLoginAt,
+      monthlyBudgetPaise: clearMonthlyBudget
+          ? null
+          : (monthlyBudgetPaise ?? this.monthlyBudgetPaise),
+      schemaVersion: schemaVersion ?? this.schemaVersion,
+      createdAt: createdAt,
+      lastLoginAt: lastLoginAt,
       settings: settings ?? this.settings,
     );
   }

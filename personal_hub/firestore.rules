@@ -17,6 +17,10 @@ service cloud.firestore {
       return !(field in data) || data[field] == null || strMax(data[field], maxLen);
     }
 
+    function optionalInt(data, field) {
+      return !(field in data) || data[field] == null || data[field] is int;
+    }
+
     function validSettings(s) {
       return s is map
         && s.currency in ['INR', 'USD', 'EUR', 'GBP']
@@ -29,16 +33,29 @@ service cloud.firestore {
       allow create, update: if isOwner(uid)
         && optionalStrMax(request.resource.data, 'displayName', 120)
         && optionalStrMax(request.resource.data, 'email', 120)
-        && (!('openingBalancePaise' in request.resource.data)
-            || request.resource.data.openingBalancePaise is int)
+        && optionalInt(request.resource.data, 'openingBalancePaise')
+        && optionalInt(request.resource.data, 'monthlyBudgetPaise')
+        && optionalInt(request.resource.data, 'schemaVersion')
         && (!('settings' in request.resource.data)
             || validSettings(request.resource.data.settings));
+
+      match /accounts/{accountId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && strMax(request.resource.data.name, 120)
+          && request.resource.data.type in ['cash', 'bank', 'upi', 'card', 'savings', 'other']
+          && request.resource.data.openingBalancePaise is int
+          && request.resource.data.archived is bool;
+      }
 
       match /categories/{categoryId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
           && strMax(request.resource.data.name, 120)
-          && request.resource.data.type in ['expense', 'income'];
+          && request.resource.data.type in ['expense', 'income']
+          && (!('budgetPaise' in request.resource.data)
+              || request.resource.data.budgetPaise == null
+              || (request.resource.data.budgetPaise is int && request.resource.data.budgetPaise >= 0));
       }
 
       match /habits/{habitId} {
@@ -46,7 +63,13 @@ service cloud.firestore {
         allow create, update: if isOwner(uid)
           && strMax(request.resource.data.name, 120)
           && request.resource.data.days is list
-          && request.resource.data.archived is bool;
+          && request.resource.data.archived is bool
+          && (!('type' in request.resource.data)
+              || request.resource.data.type in ['yesno', 'measurable'])
+          && (!('targetKind' in request.resource.data)
+              || request.resource.data.targetKind in ['atLeast', 'atMost'])
+          && optionalStrMax(request.resource.data, 'unit', 40)
+          && optionalStrMax(request.resource.data, 'note', 500);
       }
 
       match /habitLogs/{logId} {
@@ -54,23 +77,27 @@ service cloud.firestore {
         allow create, update: if isOwner(uid)
           && strMax(request.resource.data.habitId, 120)
           && strMax(request.resource.data.dateKey, 20)
-          && request.resource.data.done is bool;
+          && request.resource.data.done is bool
+          && (!('status' in request.resource.data)
+              || request.resource.data.status in ['done', 'missed', 'skipped']);
       }
 
       match /transactions/{txId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && request.resource.data.type in ['expense', 'income']
+          && request.resource.data.type in ['expense', 'income', 'transfer']
           && request.resource.data.amountPaise is int
           && request.resource.data.amountPaise > 0
-          && strMax(request.resource.data.category, 120)
+          && optionalStrMax(request.resource.data, 'categoryName', 120)
+          && optionalStrMax(request.resource.data, 'category', 120)
           && optionalStrMax(request.resource.data, 'note', 500);
       }
 
       match /friends/{friendId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && strMax(request.resource.data.name, 120);
+          && strMax(request.resource.data.name, 120)
+          && optionalStrMax(request.resource.data, 'phone', 40);
       }
 
       match /friendEntries/{entryId} {
@@ -88,7 +115,9 @@ service cloud.firestore {
         allow create, update: if isOwner(uid)
           && strMax(request.resource.data.title, 120)
           && strMax(request.resource.data.body, 20000)
-          && request.resource.data.pinned is bool;
+          && request.resource.data.pinned is bool
+          && (!('archived' in request.resource.data) || request.resource.data.archived is bool)
+          && (!('isChecklist' in request.resource.data) || request.resource.data.isChecklist is bool);
       }
 
       match /reminders/{reminderId} {
@@ -96,8 +125,10 @@ service cloud.firestore {
         allow create, update: if isOwner(uid)
           && strMax(request.resource.data.title, 120)
           && optionalStrMax(request.resource.data, 'note', 500)
-          && request.resource.data.repeat in ['none', 'daily']
-          && request.resource.data.kind in ['notification', 'alarm']
+          && request.resource.data.repeat in ['none', 'daily', 'weekly']
+          && request.resource.data.kind in ['notification', 'ringtone', 'alarm']
+          && optionalStrMax(request.resource.data, 'soundUri', 500)
+          && optionalStrMax(request.resource.data, 'soundLabel', 120)
           && request.resource.data.enabled is bool;
       }
     }

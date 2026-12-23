@@ -1,13 +1,20 @@
 export 'date_helpers.dart';
 export 'money_helpers.dart';
 
-/// Small text formatting helpers shared across features.
+/// Shared text formatting helpers.
 abstract final class AppFormatters {
-  /// Returns up to 2 uppercase initials from a person's name (e.g. "Rahul Sharma" -> "RS").
+  /// Returns up to 2 uppercase initials (e.g. "Savan Patel" -> "SP").
   static String initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  /// Counts words in plain text (used in Note editor footer).
+  static int wordCount(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return 0;
+    return trimmed.split(RegExp(r'\s+')).length;
   }
 }

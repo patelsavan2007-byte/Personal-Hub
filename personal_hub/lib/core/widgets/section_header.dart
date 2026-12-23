@@ -1,6 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+export 'section_title.dart';
 
-/// Consistent 18px semibold section title with an optional right-side action.
+import 'package:material_ui/material_ui.dart';
+import 'package:personal_hub/core/widgets/section_title.dart';
+
+/// Backwards-compatible alias for [SectionTitle].
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -15,18 +18,10 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title, style: theme.textTheme.titleLarge),
-        if (actionLabel != null && onAction != null)
-          TextButton(
-            onPressed: onAction,
-            child: Text(actionLabel!),
-          ),
-      ],
+    return SectionTitle(
+      title: title,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 }

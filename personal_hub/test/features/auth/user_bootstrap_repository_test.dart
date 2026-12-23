@@ -4,7 +4,7 @@ import 'package:personal_hub/features/auth/data/user_bootstrap_repository.dart';
 
 void main() {
   group('FirestoreUserBootstrapRepository', () {
-    test('seeds user doc with openingBalancePaise=0 and 11 categories idempotently', () async {
+    test('seeds V2 user doc, 3 accounts, and 19 categories idempotently', () async {
       final firestore = FakeFirebaseFirestore();
       final repo = FirestoreUserBootstrapRepository(firestore);
 
@@ -18,13 +18,21 @@ void main() {
       expect(userDoc.exists, isTrue);
       expect(userDoc.data()?['displayName'], 'Guest');
       expect(userDoc.data()?['openingBalancePaise'], 0);
+      expect(userDoc.data()?['schemaVersion'], 2);
+
+      final accounts = await firestore
+          .collection('users')
+          .doc('uid_1')
+          .collection('accounts')
+          .get();
+      expect(accounts.docs.length, 3);
 
       final categories = await firestore
           .collection('users')
           .doc('uid_1')
           .collection('categories')
           .get();
-      expect(categories.docs.length, 11);
+      expect(categories.docs.length, 19);
 
       // Simulate guest upgrading to Google and signing in again.
       await firestore.collection('users').doc('uid_1').update({
@@ -54,7 +62,14 @@ void main() {
           .doc('uid_1')
           .collection('categories')
           .get();
-      expect(catsAfter.docs.length, 11);
+      expect(catsAfter.docs.length, 19);
+
+      final accountsAfter = await firestore
+          .collection('users')
+          .doc('uid_1')
+          .collection('accounts')
+          .get();
+      expect(accountsAfter.docs.length, 3);
     });
 
     test('deleteAllUserData removes all subcollections and user doc', () async {
@@ -69,6 +84,10 @@ void main() {
       await repo.deleteAllUserData('uid_2');
 
       expect((await firestore.collection('users').doc('uid_2').get()).exists, isFalse);
+      expect(
+        (await firestore.collection('users').doc('uid_2').collection('accounts').get()).docs,
+        isEmpty,
+      );
       expect(
         (await firestore.collection('users').doc('uid_2').collection('categories').get()).docs,
         isEmpty,

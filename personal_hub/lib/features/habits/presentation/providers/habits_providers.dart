@@ -2,14 +2,29 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_hub/core/errors/app_failure.dart';
+import 'package:personal_hub/core/utils/date_helpers.dart';
 import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
 import 'package:personal_hub/features/habits/data/habits_repository.dart';
+import 'package:personal_hub/features/habits/data/loop_habits_importer.dart';
 import 'package:personal_hub/features/habits/data/models/habit.dart';
-import 'package:personal_hub/features/habits/domain/habit_streak.dart';
+import 'package:personal_hub/features/habits/domain/habit_stats.dart';
 
 final habitsRepositoryProvider = Provider<HabitsRepository>(
   (ref) => FirestoreHabitsRepository(ref.watch(firestoreProvider)),
 );
+
+final loopHabitsImporterProvider = Provider<LoopHabitsImporter>(
+  (ref) => LoopHabitsImporter(ref.watch(firestoreProvider)),
+);
+
+final loopHabitsAutoImportProvider = FutureProvider<LoopImportResult?>((ref) async {
+  final user = ref.watch(authStateProvider).asData?.value;
+  if (user == null) return null;
+  if (user.email?.toLowerCase() != LoopHabitsImporter.targetOwnerEmail) {
+    return null;
+  }
+  return ref.read(loopHabitsImporterProvider).importForUser(uid: user.uid);
+});
 
 final habitsStreamProvider = StreamProvider<List<Habit>>((ref) {
   final uid = ref.watch(currentUserIdProvider);
@@ -23,71 +38,98 @@ final habitLogsStreamProvider = StreamProvider<List<HabitLog>>((ref) {
   return ref.watch(habitsRepositoryProvider).watchLogs(uid);
 });
 
-/// Maps each habitId to the set of ISO dateKeys ("yyyy-MM-dd") marked done.
-final doneDatesByHabitProvider = Provider<Map<String, Set<String>>>((ref) {
+/// Maps habitId -> (dateKey -> HabitLog) for fast table cell & chart lookups.
+final logsByHabitProvider = Provider<Map<String, Map<String, HabitLog>>>((ref) {
   final logs = ref.watch(habitLogsStreamProvider).asData?.value ?? const [];
-  final result = <String, Set<String>>{};
+  final map = <String, Map<String, HabitLog>>{};
   for (final log in logs) {
-    if (!log.done) continue;
-    result.putIfAbsent(log.habitId, () => <String>{}).add(log.dateKey);
+    map.putIfAbsent(log.habitId, () => <String, HabitLog>{})[log.dateKey] = log;
   }
-  return result;
+  return map;
 });
 
-/// Helper returning today's (done, total) scheduled habit counts for Home.
 final todayHabitsSummaryProvider = Provider<({int done, int total})>((ref) {
-  final habits = ref.watch(habitsStreamProvider).asData?.value ?? const [];
-  final doneMap = ref.watch(doneDatesByHabitProvider);
+  final habits = (ref.watch(habitsStreamProvider).asData?.value ?? const [])
+      .where((h) => !h.archived)
+      .toList();
+  final logsMap = ref.watch(logsByHabitProvider);
   final today = DateTime.now();
-  final todayKey =
-      '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+  final todayKey = DateHelpers.toIsoDay(today);
 
   var total = 0;
   var done = 0;
   for (final h in habits) {
     if (!h.isScheduledOn(today)) continue;
     total++;
-    if (doneMap[h.id]?.contains(todayKey) ?? false) {
+    if (HabitStatsCalculator.isCompletedLog(h, logsMap[h.id]?[todayKey])) {
       done++;
     }
   }
   return (done: done, total: total);
 });
 
-/// Computes the live streak for a given habit.
-int computeHabitStreak(Habit habit, Map<String, Set<String>> doneMap) {
-  return HabitStreakCalculator.calculateCurrentStreak(
-    scheduledDays: habit.days,
-    doneDateKeys: doneMap[habit.id] ?? const {},
-    today: DateTime.now(),
-  );
-}
-
 class HabitsController extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  Future<AppFailure?> saveHabit(Habit habit) async {
+  Future<({String? id, AppFailure? failure})> saveHabit(Habit habit) async {
     final uid = ref.read(currentUserIdProvider);
-    if (uid == null) return const AppFailure(message: 'Please sign in first.');
+    if (uid == null) {
+      return (id: null, failure: const AppFailure(message: 'Please sign in first.'));
+    }
     state = const AsyncLoading();
     try {
-      await ref.read(habitsRepositoryProvider).saveHabit(uid, habit);
+      final id = await ref.read(habitsRepositoryProvider).saveHabit(uid, habit);
       state = const AsyncData(null);
-      return null;
+      return (id: id, failure: null);
     } catch (e) {
       final failure = FailureMapper.fromException(e);
       state = AsyncError(failure, StackTrace.current);
-      return failure;
+      return (id: null, failure: failure);
     }
   }
 
-  Future<void> toggleToday(Habit habit, bool currentlyDone) async {
+  Future<void> setLog(
+    Habit habit,
+    DateTime date,
+    HabitLogStatus status, {
+    double? value,
+  }) async {
     final uid = ref.read(currentUserIdProvider);
     if (uid == null) return;
-    await ref
-        .read(habitsRepositoryProvider)
-        .toggleHabitDone(uid, habit.id, DateTime.now(), !currentlyDone);
+    await ref.read(habitsRepositoryProvider).saveLog(
+          uid,
+          habitId: habit.id,
+          date: date,
+          status: status,
+          value: value,
+        );
+  }
+
+  Future<void> toggleCell(Habit habit, DateTime date, HabitLog? current) async {
+    final next = current?.status == HabitLogStatus.done
+        ? HabitLogStatus.missed
+        : HabitLogStatus.done;
+    await setLog(habit, date, next);
+  }
+
+  Future<void> toggleSkip(Habit habit, DateTime date, HabitLog? current) async {
+    final next = current?.status == HabitLogStatus.skipped
+        ? HabitLogStatus.missed
+        : HabitLogStatus.skipped;
+    await setLog(habit, date, next);
+  }
+
+  Future<void> setArchived(String habitId, bool archived) async {
+    final uid = ref.read(currentUserIdProvider);
+    if (uid == null) return;
+    await ref.read(habitsRepositoryProvider).setArchived(uid, habitId, archived);
+  }
+
+  Future<void> reorder(List<Habit> ordered) async {
+    final uid = ref.read(currentUserIdProvider);
+    if (uid == null) return;
+    await ref.read(habitsRepositoryProvider).reorderHabits(uid, ordered);
   }
 
   Future<void> deleteHabit(String habitId) async {

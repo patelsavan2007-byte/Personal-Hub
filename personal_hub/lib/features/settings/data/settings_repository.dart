@@ -1,8 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:personal_hub/features/settings/data/models/user_settings.dart';
 
-/// Pairs the user's profile with Firestore snapshot sync metadata
-/// so the UI can show OfflineChip when data is local-only or pending sync.
+/// Pairs profile document with Firestore sync metadata for OfflineChip.
 class ProfileSnapshot {
   const ProfileSnapshot({
     required this.profile,
@@ -17,6 +16,7 @@ abstract interface class SettingsRepository {
   Stream<ProfileSnapshot> watchProfile(String uid);
   Future<void> updateSettings(String uid, UserSettings settings);
   Future<void> updateOpeningBalancePaise(String uid, int openingBalancePaise);
+  Future<void> updateMonthlyBudgetPaise(String uid, int? monthlyBudgetPaise);
 }
 
 class FirestoreSettingsRepository implements SettingsRepository {
@@ -56,6 +56,17 @@ class FirestoreSettingsRepository implements SettingsRepository {
   ) async {
     await _firestore.collection('users').doc(uid).set(
       {'openingBalancePaise': openingBalancePaise},
+      SetOptions(merge: true),
+    );
+  }
+
+  @override
+  Future<void> updateMonthlyBudgetPaise(
+    String uid,
+    int? monthlyBudgetPaise,
+  ) async {
+    await _firestore.collection('users').doc(uid).set(
+      {'monthlyBudgetPaise': monthlyBudgetPaise},
       SetOptions(merge: true),
     );
   }

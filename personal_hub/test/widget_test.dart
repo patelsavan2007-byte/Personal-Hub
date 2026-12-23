@@ -32,10 +32,13 @@ class _FakeSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> updateOpeningBalancePaise(String uid, int openingBalancePaise) async {}
+
+  @override
+  Future<void> updateMonthlyBudgetPaise(String uid, int? monthlyBudgetPaise) async {}
 }
 
 void main() {
-  testWidgets('Authenticated 5-tab navigation shell switches tabs cleanly', (
+  testWidgets('Authenticated V2 5-entry bottom navigation switches cleanly', (
     tester,
   ) async {
     final mockAuth = _MockAuthRepository();
@@ -52,8 +55,10 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(mockAuth),
           settingsRepositoryProvider.overrideWithValue(_FakeSettingsRepository()),
+          schemaMigrationEffectProvider.overrideWith((_) async => false),
           habitsStreamProvider.overrideWith((_) => Stream.value(const [])),
           habitLogsStreamProvider.overrideWith((_) => Stream.value(const [])),
+          accountsStreamProvider.overrideWith((_) => Stream.value(const [])),
           categoriesStreamProvider.overrideWith((_) => Stream.value(const [])),
           transactionsStreamProvider.overrideWith((_) => Stream.value(const [])),
           friendsStreamProvider.overrideWith((_) => Stream.value(const [])),
@@ -68,23 +73,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Guest mode: data not saved permanently. Sign in with Google'), findsOneWidget);
+    expect(find.text('Habits'), findsOneWidget);
+    expect(find.text('Money'), findsOneWidget);
+    expect(find.text('Friends'), findsWidgets);
+    expect(find.text('More'), findsOneWidget);
+    expect(
+      find.text(
+        'Guest mode. Data is stored only on this phone and can be lost. Sign in with Google to keep it.',
+      ),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('Habits'));
+    await tester.tap(find.text('Habits').last);
     await tester.pumpAndSettle();
-    expect(find.text('No habits yet. Start with one small habit.'), findsOneWidget);
+    expect(find.text('No habits yet. Add one to start tracking daily.'), findsOneWidget);
 
-    await tester.tap(find.text('Money'));
+    await tester.tap(find.text('Money').last);
     await tester.pumpAndSettle();
-    expect(find.text('Spending'), findsOneWidget);
-    expect(find.text('Friends'), findsOneWidget);
+    expect(find.text('Records'), findsOneWidget);
+    expect(find.text('Analysis'), findsOneWidget);
+    expect(find.text('Budgets'), findsOneWidget);
+    expect(find.text('Accounts'), findsOneWidget);
+    expect(find.text('Categories'), findsOneWidget);
 
-    await tester.tap(find.text('Notes'));
+    await tester.tap(find.text('Friends').last);
     await tester.pumpAndSettle();
-    expect(find.text('Your notes will live here.'), findsOneWidget);
+    expect(find.text('No friends added yet.'), findsOneWidget);
 
-    await tester.tap(find.text('Reminders'));
+    await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
-    expect(find.text('No reminders yet. Never miss anything important.'), findsOneWidget);
+    expect(find.text('Import and export'), findsOneWidget);
+    expect(find.text('Privacy policy'), findsOneWidget);
+    expect(find.text('Terms and conditions'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
   });
 }

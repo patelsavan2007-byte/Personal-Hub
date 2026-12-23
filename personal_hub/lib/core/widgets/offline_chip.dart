@@ -2,35 +2,32 @@ import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/theme/app_colors.dart';
 
-/// Small status chip displayed when the phone has no internet connection.
+/// Rectangular status chip displayed when Firestore is offline or has pending writes.
 class OfflineChip extends StatelessWidget {
   const OfflineChip({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final warn = AppColors.warning(context);
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.space12,
+        horizontal: AppConstants.space8,
         vertical: AppConstants.space4,
       ),
       decoration: BoxDecoration(
-        color: AppColors.warningAmber.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.warningAmber.withValues(alpha: 0.4)),
+        color: warn.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(AppConstants.tableRadius),
+        border: Border.all(color: warn.withValues(alpha: 0.5)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 14,
-            color: AppColors.warningAmber,
-          ),
+          Icon(Icons.cloud_off_rounded, size: 13, color: warn),
           const SizedBox(width: AppConstants.space4),
           Text(
-            'Offline - will sync',
+            'Offline, will sync',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.warningAmber,
+                  color: warn,
                   fontWeight: FontWeight.w600,
                 ),
           ),

@@ -1,19 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:personal_hub/core/constants/app_routes.dart';
 import 'package:personal_hub/core/widgets/main_shell.dart';
 import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
 import 'package:personal_hub/features/auth/presentation/screens/login_screen.dart';
 import 'package:personal_hub/features/auth/presentation/screens/splash_screen.dart';
+import 'package:personal_hub/features/friends/presentation/screens/friends_tab_view.dart';
 import 'package:personal_hub/features/habits/presentation/screens/habits_screen.dart';
 import 'package:personal_hub/features/home/presentation/screens/home_screen.dart';
+import 'package:personal_hub/features/import_export/presentation/screens/import_export_screen.dart';
 import 'package:personal_hub/features/money/presentation/screens/money_screen.dart';
+import 'package:personal_hub/features/more/presentation/screens/about_screen.dart';
+import 'package:personal_hub/features/more/presentation/screens/more_screen.dart';
+import 'package:personal_hub/features/more/presentation/screens/privacy_policy_screen.dart';
+import 'package:personal_hub/features/more/presentation/screens/terms_screen.dart';
 import 'package:personal_hub/features/notes/presentation/screens/notes_screen.dart';
 import 'package:personal_hub/features/reminders/presentation/screens/fix_reminders_screen.dart';
 import 'package:personal_hub/features/reminders/presentation/screens/reminders_screen.dart';
 import 'package:personal_hub/features/settings/presentation/screens/settings_screen.dart';
 
-/// Root navigator key shared with global alarm ringing listener.
+/// Root navigator key shared with global alarm screen listener.
 final GlobalKey<NavigatorState> appRootNavigatorKey = GlobalKey<NavigatorState>();
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -29,13 +36,13 @@ String? computeAuthRedirect({
   required bool isAuthenticated,
 }) {
   if (isAuthLoading) {
-    return location == '/splash' ? null : '/splash';
+    return location == AppRoutes.splash ? null : AppRoutes.splash;
   }
   if (!isAuthenticated) {
-    return location == '/login' ? null : '/login';
+    return location == AppRoutes.login ? null : AppRoutes.login;
   }
-  if (location == '/splash' || location == '/login') {
-    return '/home';
+  if (location == AppRoutes.splash || location == AppRoutes.login) {
+    return AppRoutes.home;
   }
   return null;
 }
@@ -46,7 +53,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: appRootNavigatorKey,
-    initialLocation: '/splash',
+    initialLocation: AppRoutes.splash,
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final authAsync = ref.read(authStateProvider);
@@ -58,22 +65,52 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(
-        path: '/splash',
-        builder: (context, state) => const SplashScreen(),
+        path: AppRoutes.splash,
+        builder: (_, _) => const SplashScreen(),
       ),
       GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
+        path: AppRoutes.login,
+        builder: (_, _) => const LoginScreen(),
       ),
       GoRoute(
-        path: '/settings',
+        path: AppRoutes.notes,
         parentNavigatorKey: appRootNavigatorKey,
-        builder: (context, state) => const SettingsScreen(),
+        builder: (_, _) => const NotesScreen(),
       ),
       GoRoute(
-        path: '/fix-reminders',
+        path: AppRoutes.reminders,
         parentNavigatorKey: appRootNavigatorKey,
-        builder: (context, state) => const FixRemindersScreen(),
+        builder: (_, _) => const RemindersScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.fixReminders,
+        parentNavigatorKey: appRootNavigatorKey,
+        builder: (_, _) => const FixRemindersScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settings,
+        parentNavigatorKey: appRootNavigatorKey,
+        builder: (_, _) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.importExport,
+        parentNavigatorKey: appRootNavigatorKey,
+        builder: (_, _) => const ImportExportScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.privacy,
+        parentNavigatorKey: appRootNavigatorKey,
+        builder: (_, _) => const PrivacyPolicyScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.terms,
+        parentNavigatorKey: appRootNavigatorKey,
+        builder: (_, _) => const TermsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.about,
+        parentNavigatorKey: appRootNavigatorKey,
+        builder: (_, _) => const AboutScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -82,42 +119,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/home',
-                builder: (context, state) => const HomeScreen(),
-              ),
+              GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/habits',
-                builder: (context, state) => const HabitsScreen(),
-              ),
+              GoRoute(path: AppRoutes.habits, builder: (_, _) => const HabitsScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/money',
-                builder: (context, state) => const MoneyScreen(),
-              ),
+              GoRoute(path: AppRoutes.money, builder: (_, _) => const MoneyScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/notes',
-                builder: (context, state) => const NotesScreen(),
-              ),
+              GoRoute(path: AppRoutes.friends, builder: (_, _) => const FriendsTabView()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/reminders',
-                builder: (context, state) => const RemindersScreen(),
-              ),
+              GoRoute(path: AppRoutes.more, builder: (_, _) => const MoreScreen()),
             ],
           ),
         ],
