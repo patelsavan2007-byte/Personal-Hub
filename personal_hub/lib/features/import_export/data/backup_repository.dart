@@ -100,7 +100,11 @@ class BackupRepository {
     ];
     allCols['transactions'] = enrichedTx;
 
+    final notes = allCols['notes']!;
+    allCols['todos'] = notes.where((doc) => doc.data['kind'] == 'todo').toList();
+    allCols['notes'] = notes.where((doc) => doc.data['kind'] != 'todo').toList();
     final fileNameMap = {
+      'todos': 'todos.csv',
       'transactions': 'transactions.csv',
       'accounts': 'accounts.csv',
       'categories': 'categories.csv',

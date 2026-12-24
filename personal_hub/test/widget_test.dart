@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:material_ui/material_ui.dart' show Checkbox;
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart' show SystemChannels;
@@ -58,7 +60,7 @@ void main() {
     'Home settings preserve order and recover missing or invalid entries',
     () {
       final settings = UserSettings.fromMap({
-        'homeOrder': ['notes', 'unknown', 'notes'],
+        'homeOrder': ['notes', 'unknown', 'todos', 'notes'],
         'hideHomeDetails': true,
       });
       final saved = UserSettings.fromMap(
@@ -66,8 +68,10 @@ void main() {
       );
       expect(saved.homeOrder, [
         HomeSection.notes,
+        HomeSection.todos,
         HomeSection.habits,
         HomeSection.money,
+        HomeSection.friends,
         HomeSection.reminders,
       ]);
       expect(saved.hideHomeDetails, isTrue);
@@ -78,6 +82,7 @@ void main() {
   testWidgets(
     'Launcher opens single screens, tracks friend payments and handles Back',
     (tester) async {
+      final db = FakeFirebaseFirestore();
       final repository = _FakeSettingsRepository();
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -95,6 +100,7 @@ void main() {
         ProviderScope(
           overrides: [
             authRepositoryProvider.overrideWithValue(mockAuth),
+            firestoreProvider.overrideWithValue(db),
             settingsRepositoryProvider.overrideWithValue(repository),
             schemaMigrationEffectProvider.overrideWith((_) async => false),
             habitsStreamProvider.overrideWith((_) => Stream.value(const [])),
@@ -118,11 +124,54 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final label in ['Habits', 'Money', 'Notes', 'Reminders']) {
-        expect(find.text(label), findsOneWidget);
+      double previousY = 0;
+      for (final label in [
+        'Habits',
+        'Money',
+        'To-do',
+        'Friends',
+        'Reminders',
+        'Notes',
+      ]) {
+        final position = tester.getTopLeft(find.text(label));
+        expect(position.dy, greaterThan(previousY));
+        expect(position.dx, tester.getTopLeft(find.text('Habits')).dx);
+        previousY = position.dy;
       }
-      expect(find.text('You will get'), findsOneWidget);
-      expect(find.text('You will give'), findsOneWidget);
+      expect(find.textContaining('To collect'), findsOneWidget);
+      expect(find.textContaining('To pay'), findsOneWidget);
+      await tester.tap(find.text('To-do'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add task'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(EditableText).at(1),
+        'Finish homework',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save task'));
+      await tester.pumpAndSettle();
+      expect(find.text('Finish homework'), findsOneWidget);
+      await tester.tap(find.byTooltip('Star task'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(find.text('All caught up!'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Starred'));
+      await tester.pumpAndSettle();
+      expect(find.text('Finish homework'), findsOneWidget);
+      await tester.tap(find.byTooltip('Delete task'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Finish homework'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('1 open'), findsOneWidget);
       await tester.tap(find.text('Friends'));
       await tester.pumpAndSettle();
       expect(find.text('No friends added yet.'), findsOneWidget);
@@ -181,8 +230,8 @@ void main() {
 
       await tester.tap(find.text('Friends'));
       await tester.pumpAndSettle();
-      expect(find.text('You will get'), findsOneWidget);
-      expect(find.text('You will give'), findsOneWidget);
+      expect(find.text('To collect'), findsOneWidget);
+      expect(find.text('To pay'), findsOneWidget);
       await tester.tap(find.text('Analysis'));
       await tester.pumpAndSettle();
       expect(find.text('Income overview'), findsNothing);
@@ -238,7 +287,7 @@ void main() {
       await tester.enterText(find.byType(EditableText).first, 'Alex');
       await tapLabel('Save');
       expect(find.text('Alex'), findsOneWidget);
-      await tapLabel('I gave');
+      await tapLabel('To collect');
       await tester.enterText(find.byType(EditableText).first, '120');
       await tester.enterText(find.byType(EditableText).last, 'Lunch');
       await tapLabel('Save');
@@ -249,10 +298,33 @@ void main() {
       await tapLabel('Settle up');
       await tapLabel('Record');
       expect(find.text('Settled'), findsOneWidget);
+      await tapLabel('To pay');
+      await tester.enterText(find.byType(EditableText).first, '50');
+      await tapLabel('Save');
+      expect(find.text('You owe'), findsOneWidget);
+      await tapLabel('Settle up');
+      await tapLabel('Record');
+      expect(find.text('Settled'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
+      await tapLabel('Friends');
+      await tapLabel('Add friend');
+      await tester.enterText(find.byType(EditableText).at(1), 'Jeel');
+      await tapLabel('Add');
+      await tapLabel('Add friend');
+      await tester.enterText(find.byType(EditableText).at(1), 'Poojan');
+      await tapLabel('Add');
+      await tapLabel('Split bill');
+      await tester.enterText(find.byType(EditableText).at(1), '150');
+      await tapLabel('Jeel');
+      await tapLabel('Poojan');
+      expect(find.textContaining('50.00 from each friend'), findsOneWidget);
+      await tapLabel('Add shares');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('100.00 · To pay'), findsOneWidget);
       var exits = 0;
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {

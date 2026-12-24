@@ -18,6 +18,7 @@ import 'package:personal_hub/features/notes/presentation/screens/notes_screen.da
 import 'package:personal_hub/features/reminders/presentation/screens/fix_reminders_screen.dart';
 import 'package:personal_hub/features/reminders/presentation/screens/reminders_screen.dart';
 import 'package:personal_hub/features/settings/presentation/screens/settings_screen.dart';
+import 'package:personal_hub/features/todos/todos_screen.dart';
 
 /// Root navigator key shared with global alarm screen listener.
 final GlobalKey<NavigatorState> appRootNavigatorKey =
@@ -109,6 +110,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
       GoRoute(path: AppRoutes.habits, builder: (_, _) => const HabitsScreen()),
       GoRoute(path: AppRoutes.money, builder: (_, _) => const MoneyScreen()),
+      GoRoute(path: AppRoutes.todos, builder: (_, _) => const TodosScreen()),
       GoRoute(path: AppRoutes.notes, builder: (_, _) => const NotesScreen()),
       GoRoute(
         path: AppRoutes.reminders,

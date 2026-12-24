@@ -4,14 +4,15 @@ Android-only Flutter application backed by Firebase Auth and Cloud Firestore wit
 
 ## Navigation
 
-Tap a Home tile to open Habits, Money, Notes, Reminders or Friends. Back returns to Home. Press Back twice within two seconds on Home to exit. Use the sliders to reorder the four main tiles or hide previews. More contains account settings, import and export, and app information.
+Home shows six full-width rows in this order — Habits, Money, To-do, Friends, Reminders and Notes. Back returns to Home. Press Back twice within two seconds on Home to exit. Use the sliders to reorder the six rows or hide previews. More contains account settings, import and export, and app information.
 
 ## Features
 
 - Authentication: Google Sign-In or anonymous guest mode with in-place Google account linking.
 - Habits: Compact table tracking (5 or 7 days), yes/no and measurable habits, recency-weighted score, line/bar charts, calendar grid, best streaks, and frequency matrix.
-- Money: Track monthly spending by Cash and UPI, review category breakdowns and customize expense categories. Open Friends from Money or the Home balance summary to track what you gave or took.
-- Friends: Party ledger list, net balances, running balance statement CSV export, settlement validation, and reminder text sharing.
+- Money: Track monthly spending by Cash and UPI, review category breakdowns and customize expense categories.
+- To-do supports details, due dates, stars, search, completion, reopening and undo after deletion. Tasks are stored as a separate document kind in the notes collection. Full JSON backups include them and CSV export provides a separate tasks file.
+- Friends is available on Home and in Money. Choose **To collect** when someone owes you, **To pay** when you owe someone, and **Settle up** when money changes hands. For a bill you paid, select **Split bill**, enter the total and pick the other people. The app includes you, puts any rounding remainder on your share and records the other shares in Friends. Log your own share separately in Money.
 - Notes: Flat list and bordered grid views, checklist mode, strip colors, pin/archive, and debounced autosave.
 - Reminders: Notification, ringtone, and alarm modes, device sound picker and preview via native Android MethodChannel, weekly/daily repeat, and permission helper screen.
 - Import and export: Full JSON backup/restore (Merge or Replace), per-dataset CSV export (single CSV or ZIP), CSV import with preview, column mapping, dry-run validation, and templates.

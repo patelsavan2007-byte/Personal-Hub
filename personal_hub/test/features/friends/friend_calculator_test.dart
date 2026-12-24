@@ -3,6 +3,11 @@ import 'package:personal_hub/features/friends/data/models/friend_models.dart';
 import 'package:personal_hub/features/friends/domain/friend_calculator.dart';
 
 void main() {
+  test('Split bill includes the payer and keeps rounding exact', () {
+    expect(FriendCalculator.splitBill(15000, 2), (mine: 5000, each: 5000));
+    expect(FriendCalculator.splitBill(10000, 2), (mine: 3334, each: 3333));
+    expect(() => FriendCalculator.splitBill(0, 2), throwsArgumentError);
+  });
   group('FriendCalculator', () {
     final entries = [
       FriendEntry(

@@ -8,6 +8,7 @@ abstract interface class FriendsRepository {
   Future<String> addFriend(String uid, String name, {String phone = ''});
   Future<void> updateFriend(String uid, Friend friend);
   Future<void> addEntry(String uid, FriendEntry entry);
+  Future<void> addEntries(String uid, List<FriendEntry> entries);
   Future<void> updateEntry(String uid, FriendEntry entry);
   Future<void> deleteEntry(String uid, String friendId, String entryId);
   Future<void> deleteFriendWithEntries(String uid, String friendId);
@@ -51,10 +52,13 @@ class FirestoreFriendsRepository implements FriendsRepository {
   @override
   Future<String> addFriend(String uid, String name, {String phone = ''}) async {
     final trimmed = name.trim();
-    final safeName = trimmed.length <= 120 ? trimmed : trimmed.substring(0, 120);
+    final safeName = trimmed.length <= 120
+        ? trimmed
+        : trimmed.substring(0, 120);
     final trimmedPhone = phone.trim();
-    final safePhone =
-        trimmedPhone.length <= 40 ? trimmedPhone : trimmedPhone.substring(0, 40);
+    final safePhone = trimmedPhone.length <= 40
+        ? trimmedPhone
+        : trimmedPhone.substring(0, 40);
     final ref = await _friendsCol(uid).add({
       'name': safeName,
       'phone': safePhone,
@@ -66,25 +70,28 @@ class FirestoreFriendsRepository implements FriendsRepository {
 
   @override
   Future<void> updateFriend(String uid, Friend friend) async {
-    await _friendsCol(uid).doc(friend.id).set(
-          friend.toMap(),
-          SetOptions(merge: true),
-        );
+    await _friendsCol(uid)
+        .doc(friend.id)
+        .set(friend.toMap(), SetOptions(merge: true));
   }
 
   @override
-  Future<void> addEntry(String uid, FriendEntry entry) async {
+  Future<void> addEntry(String uid, FriendEntry entry) =>
+      addEntries(uid, [entry]);
+
+  @override
+  Future<void> addEntries(String uid, List<FriendEntry> entries) async {
     final batch = _firestore.batch();
-    final entryRef = _entriesCol(uid).doc();
-    batch.set(entryRef, {
-      ...entry.toMap(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    batch.set(
-      _friendsCol(uid).doc(entry.friendId),
-      {'lastActivityAt': Timestamp.fromDate(entry.date)},
-      SetOptions(merge: true),
-    );
+    for (final entry in entries) {
+      final entryRef = _entriesCol(uid).doc();
+      batch.set(entryRef, {
+        ...entry.toMap(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      batch.set(_friendsCol(uid).doc(entry.friendId), {
+        'lastActivityAt': Timestamp.fromDate(entry.date),
+      }, SetOptions(merge: true));
+    }
     await batch.commit();
   }
 
@@ -96,11 +103,9 @@ class FirestoreFriendsRepository implements FriendsRepository {
       entry.toMap(),
       SetOptions(merge: true),
     );
-    batch.set(
-      _friendsCol(uid).doc(entry.friendId),
-      {'lastActivityAt': Timestamp.fromDate(entry.date)},
-      SetOptions(merge: true),
-    );
+    batch.set(_friendsCol(uid).doc(entry.friendId), {
+      'lastActivityAt': Timestamp.fromDate(entry.date),
+    }, SetOptions(merge: true));
     await batch.commit();
   }
 

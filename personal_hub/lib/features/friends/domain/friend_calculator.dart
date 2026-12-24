@@ -29,6 +29,15 @@ class RunningBalanceRow {
 
 /// Pure ledger math, running balances, settlement validation, and CSV statement export.
 abstract final class FriendCalculator {
+  /// The payer keeps the remainder so the shares add up to the exact bill.
+  static ({int mine, int each}) splitBill(int totalPaise, int friendCount) {
+    if (friendCount < 1 || totalPaise < friendCount + 1) {
+      throw ArgumentError('Each person needs a positive share.');
+    }
+    final each = totalPaise ~/ (friendCount + 1);
+    return (mine: totalPaise - each * friendCount, each: each);
+  }
+
   static int deltaForEntry(FriendEntry entry) {
     return switch (entry.type) {
       FriendEntryType.gave => entry.amountPaise,
@@ -144,7 +153,7 @@ abstract final class FriendCalculator {
         [
           DateHelpers.formatIsoWithOffset(r.entry.date),
           friend.name,
-          r.entry.type.name,
+          r.entry.type.label,
           MoneyHelpers.formatRupeesPlain(r.entry.amountPaise),
           MoneyHelpers.formatRupeesPlain(r.deltaPaise),
           MoneyHelpers.formatRupeesPlain(r.runningBalancePaise),

@@ -23,7 +23,7 @@ class FirestoreNotesRepository implements NotesRepository {
     return _col(uid).orderBy('updatedAt', descending: true).snapshots().map(
       (snap) {
         final notes =
-            snap.docs.map((doc) => Note.fromMap(doc.id, doc.data())).toList();
+            snap.docs.where((doc) => doc.data()['kind'] != 'todo').map((doc) => Note.fromMap(doc.id, doc.data())).toList();
         notes.sort((a, b) {
           if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
           final tA = a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);

@@ -1,3 +1,4 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,7 @@ void main() {
       ProviderScope(
         overrides: [
           authRepositoryProvider.overrideWithValue(mockAuth),
+          firestoreProvider.overrideWithValue(FakeFirebaseFirestore()),
           settingsRepositoryProvider.overrideWithValue(_FakeSettingsRepository(null)),
           schemaMigrationEffectProvider.overrideWith((_) async => false),
           habitsStreamProvider.overrideWith((_) => Stream.value(const [])),
@@ -102,6 +104,7 @@ void main() {
       ProviderScope(
         overrides: [
           authRepositoryProvider.overrideWithValue(mockAuth),
+          firestoreProvider.overrideWithValue(FakeFirebaseFirestore()),
           settingsRepositoryProvider.overrideWithValue(
             _FakeSettingsRepository(
               const UserProfile(uid: 'u1', displayName: 'Savan Patel', email: 'savan@example.com'),

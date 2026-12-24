@@ -26,13 +26,19 @@ enum AppThemeSetting {
 enum HomeSection {
   habits('Habits'),
   money('Money'),
-  notes('Notes'),
-  reminders('Reminders');
+  todos('To-do'),
+  friends('Friends'),
+  reminders('Reminders'),
+  notes('Notes');
 
   const HomeSection(this.label);
   final String label;
 
   static List<HomeSection> parseOrder(Object? raw) {
+    // Upgrade the previous four-tile layout to the new six-row default.
+    if (raw is List && !raw.contains('friends') && !raw.contains('todos')) {
+      return values;
+    }
     final known = values.asNameMap();
     return List.unmodifiable({
       if (raw is List)

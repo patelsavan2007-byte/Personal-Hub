@@ -62,10 +62,11 @@ class FriendDetailScreen extends ConsumerWidget {
   Future<void> _showEntryDialog(
     BuildContext context,
     WidgetRef ref, {
-    required String friendId,
+    required Friend friend,
     required FriendEntryType initialType,
     FriendEntry? existing,
   }) async {
+    final friendId = friend.id;
     var amount = existing == null
         ? ''
         : MoneyHelpers.toInputString(existing.amountPaise);
@@ -77,7 +78,11 @@ class FriendDetailScreen extends ConsumerWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           scrollable: true,
-          title: Text(existing == null ? initialType.label : 'Edit entry'),
+          title: Text(switch (initialType) {
+            FriendEntryType.gave => 'Collect from ${friend.name}',
+            FriendEntryType.took => 'Pay ${friend.name}',
+            _ => 'Edit payment',
+          }),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -88,7 +93,7 @@ class FriendDetailScreen extends ConsumerWidget {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(labelText: 'Amount (Rs)'),
+                decoration: const InputDecoration(labelText: 'Amount'),
               ),
               const SizedBox(height: AppConstants.space8),
               TextFormField(
@@ -441,36 +446,7 @@ class FriendDetailScreen extends ConsumerWidget {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.raised(context),
-            child: const Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'ENTRY',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                SizedBox(
-                  width: 84,
-                  child: Text(
-                    'YOU GAVE',
-                    textAlign: TextAlign.end,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                SizedBox(
-                  width: 84,
-                  child: Text(
-                    'YOU GOT',
-                    textAlign: TextAlign.end,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const Divider(height: 1),
           Expanded(
             child: runningRows.isEmpty
                 ? const Center(child: Text('No entries yet.'))
@@ -478,100 +454,53 @@ class FriendDetailScreen extends ConsumerWidget {
                     itemCount: runningRows.length,
                     itemBuilder: (_, i) {
                       final r = runningRows[i];
-                      final isPositive = r.deltaPaise > 0;
-                      return InkWell(
+                      final balance = r.runningBalancePaise;
+                      final amount = MoneyHelpers.formatPaise(
+                        balance.abs(),
+                        symbol: symbol,
+                      );
+                      final status = balance > 0
+                          ? 'To collect $amount'
+                          : balance < 0
+                          ? 'To pay $amount'
+                          : 'Settled';
+                      return ListTile(
                         onTap: () => _showEntryDialog(
                           context,
                           ref,
-                          friendId: friend.id,
+                          friend: friend,
                           initialType: r.entry.type,
                           existing: r.entry,
                         ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: AppColors.divider(context),
-                                width: 0.7,
+                        title: Text(
+                          r.entry.note.isEmpty
+                              ? r.entry.type.label
+                              : r.entry.note,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${DateHelpers.formatMonthDay(r.entry.date)} · $status',
+                        ),
+                        trailing: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            if (r.entry.note.isNotEmpty)
+                              Text(
+                                r.entry.type.label,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
+                            AmountText(
+                              paise: r.entry.amountPaise,
+                              currencySymbol: symbol,
+                              tone: switch (r.entry.type) {
+                                FriendEntryType.gave => AmountTone.income,
+                                FriendEntryType.took => AmountTone.expense,
+                                _ => AmountTone.neutral,
+                              },
                             ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      DateHelpers.formatMonthDay(r.entry.date),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium,
-                                    ),
-                                    Text(
-                                      r.entry.note.isNotEmpty
-                                          ? r.entry.note
-                                          : r.entry.type.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                    Text(
-                                      'Bal: ${MoneyHelpers.formatPaise(r.runningBalancePaise, symbol: symbol)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(
-                                width: 84,
-                                child: isPositive
-                                    ? Align(
-                                        alignment: Alignment.centerRight,
-                                        child: AmountText(
-                                          paise: r.entry.amountPaise,
-                                          currencySymbol: symbol,
-                                          tone: AmountTone.income,
-                                          showSign: true,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ),
-                              SizedBox(
-                                width: 84,
-                                child: !isPositive
-                                    ? Align(
-                                        alignment: Alignment.centerRight,
-                                        child: AmountText(
-                                          paise: r.entry.amountPaise,
-                                          currencySymbol: symbol,
-                                          tone: AmountTone.expense,
-                                          showSign: true,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ),
-                            ],
-                          ),
+                          ],
                         ),
                       );
                     },
@@ -593,10 +522,10 @@ class FriendDetailScreen extends ConsumerWidget {
                   onPressed: () => _showEntryDialog(
                     context,
                     ref,
-                    friendId: friend.id,
+                    friend: friend,
                     initialType: FriendEntryType.gave,
                   ),
-                  child: const Text('I gave'),
+                  child: const Text('To collect'),
                 ),
               ),
               const SizedBox(width: AppConstants.space12),
@@ -609,10 +538,10 @@ class FriendDetailScreen extends ConsumerWidget {
                   onPressed: () => _showEntryDialog(
                     context,
                     ref,
-                    friendId: friend.id,
+                    friend: friend,
                     initialType: FriendEntryType.took,
                   ),
-                  child: const Text('I took'),
+                  child: const Text('To pay'),
                 ),
               ),
             ],

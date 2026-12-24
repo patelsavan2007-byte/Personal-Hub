@@ -7,6 +7,7 @@ abstract final class AppRoutes {
   static const String home = '/home';
   static const String habits = '/habits';
   static const String money = '/money';
+  static const String todos = '/todos';
   static const String notes = '/notes';
   static const String reminders = '/reminders';
 

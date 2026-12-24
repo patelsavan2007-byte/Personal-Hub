@@ -13,9 +13,13 @@ import 'package:personal_hub/core/widgets/offline_chip.dart';
 import 'package:personal_hub/core/widgets/segmented_tabs.dart';
 import 'package:personal_hub/core/widgets/summary_row.dart';
 import 'package:personal_hub/features/friends/data/models/friend_models.dart';
+
+
 import 'package:personal_hub/features/friends/presentation/providers/friends_providers.dart';
 import 'package:personal_hub/features/friends/presentation/screens/friend_detail_screen.dart';
 import 'package:personal_hub/features/settings/presentation/providers/settings_providers.dart';
+
+import 'split_bill.dart';
 
 enum _FriendFilter { all, toGet, toGive, settled }
 
@@ -131,12 +135,12 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
               currencySymbol: symbol,
               items: [
                 SummaryItem(
-                  label: 'You will get',
+                  label: 'To collect',
                   paise: totals.youWillGetPaise,
                   tone: AmountTone.income,
                 ),
                 SummaryItem(
-                  label: 'You will give',
+                  label: 'To pay',
                   paise: totals.youWillGivePaise,
                   tone: AmountTone.expense,
                 ),
@@ -167,6 +171,12 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
+                if (friendsAsync.asData?.value.isNotEmpty == true)
+                  TextButton(
+                    onPressed: () =>
+                        splitBill(context, ref, friendsAsync.requireValue),
+                    child: const Text('Split bill'),
+                  ),
                 PopupMenuButton<_FriendSort>(
                   tooltip: 'Sort',
                   icon: const Icon(Icons.sort_rounded),
@@ -197,8 +207,8 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
             child: SegmentedTabs<_FriendFilter>(
               options: const [
                 (value: _FriendFilter.all, label: 'All'),
-                (value: _FriendFilter.toGet, label: 'To get'),
-                (value: _FriendFilter.toGive, label: 'To give'),
+                (value: _FriendFilter.toGet, label: 'Collect'),
+                (value: _FriendFilter.toGive, label: 'Pay'),
                 (value: _FriendFilter.settled, label: 'Settled'),
               ],
               selected: _filter,

@@ -2,6 +2,7 @@ import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/utils/csv_codec.dart';
 import 'package:personal_hub/core/utils/date_helpers.dart';
 import 'package:personal_hub/core/utils/id_helpers.dart';
+import 'package:personal_hub/features/friends/data/models/friend_models.dart';
 import 'package:personal_hub/core/utils/money_helpers.dart';
 import 'package:personal_hub/features/migration/domain/schema_v2_defaults.dart';
 
@@ -58,7 +59,7 @@ enum CsvImportDataset {
         CsvImportDataset.friendEntries =>
           CsvCodec.encode([
             ['date', 'friend', 'type', 'amount', 'note'],
-            ['2026-12-20T18:00:00+05:30', 'Rohan', 'gave', '250.00', 'Movie ticket'],
+            ['2026-12-20T18:00:00+05:30', 'Rohan', 'To collect', '250.00', 'Movie ticket'],
           ], rawNumericColumns: {3}),
         CsvImportDataset.habitLogs =>
           CsvCodec.encode([
@@ -76,7 +77,7 @@ enum CsvImportDataset {
         CsvImportDataset.transactions =>
           'Example row above is a format guide. Replace it with your rows. Valid types: expense, income, transfer.',
         CsvImportDataset.friendEntries =>
-          'Example row above is a format guide. Valid types: gave, took, received, paid.',
+          'Example row above is a format guide. Use To collect, To pay, They paid me or I paid them.',
         CsvImportDataset.habitLogs =>
           'Example row above is a format guide. Valid status: done, missed, skipped. Date format: YYYY-MM-DD.',
         CsvImportDataset.notes =>
@@ -232,11 +233,20 @@ abstract final class CsvImportExport {
               d.id,
               fmtDate(d.data['date']),
               (d.data['friendId'] ?? '').toString(),
-              (d.data['type'] ?? '').toString(),
+              FriendEntryType.fromString(d.data['type'] as String?).label,
               fmtPaise(d.data['amountPaise']),
               (d.data['note'] ?? '').toString(),
             ],
         ], rawNumericColumns: {4});
+      case 'todos':
+        return CsvCodec.encode([
+          ['id','task','details','due_day','starred','done'],
+          for(final d in docs) [
+            d.id, (d.data['title']??'').toString(), (d.data['body']??'').toString(),
+            (d.data['dueDay']??'').toString(), (d.data['pinned']==true).toString(),
+            (d.data['done']==true).toString(),
+          ],
+        ]);
       case 'notes':
         return CsvCodec.encode([
           ['id', 'title', 'body', 'pinned', 'archived', 'is_checklist', 'updated_at'],
@@ -452,7 +462,13 @@ abstract final class CsvImportExport {
             rejected.add(CsvRejectedRow(rowNumber: rowNum, reason: 'Missing friend name'));
             continue;
           }
-          final type = cell(row, 'type').toLowerCase();
+          final type = switch (cell(row, 'type').toLowerCase()) {
+            'to collect' => 'gave',
+            'to pay' => 'took',
+            'they paid me' => 'received',
+            'i paid them' => 'paid',
+            final value => value,
+          };
           if (!{'gave', 'took', 'received', 'paid'}.contains(type)) {
             rejected.add(CsvRejectedRow(rowNumber: rowNum, reason: 'Invalid type "$type"'));
             continue;

@@ -16,8 +16,8 @@ enum FriendEntryType {
   }
 
   String get label => switch (this) {
-        FriendEntryType.gave => 'I gave',
-        FriendEntryType.took => 'I took',
+        FriendEntryType.gave => 'To collect',
+        FriendEntryType.took => 'To pay',
         FriendEntryType.received => 'They paid me',
         FriendEntryType.paid => 'I paid them',
       };

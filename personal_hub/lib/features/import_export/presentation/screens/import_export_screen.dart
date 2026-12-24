@@ -54,6 +54,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> {
     'friends',
     'friendEntries',
     'notes',
+    'todos',
     'reminders',
   };
   _TxRangePreset _txRange = _TxRangePreset.all;
@@ -519,7 +520,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> {
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: BackupCodec.collectionNames.map((name) {
+                children: [...BackupCodec.collectionNames, 'todos'].map((name) {
                   final sel = _selectedCsvCols.contains(name);
                   return FilterChip(
                     label: Text(name),
