@@ -4,7 +4,7 @@ import 'package:personal_hub/core/constants/app_constants.dart';
 import 'package:personal_hub/core/constants/app_routes.dart';
 import 'package:personal_hub/core/theme/app_colors.dart';
 
-/// More tab linking to Notes, Reminders, Import/Export, Settings, Legal, and About.
+/// Secondary tools and account settings accessible from Home.
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
 
@@ -13,8 +13,7 @@ class MoreScreen extends StatelessWidget {
     final divider = AppColors.divider(context);
 
     final items = [
-      (icon: Icons.sticky_note_2_outlined, label: 'Notes', route: AppRoutes.notes),
-      (icon: Icons.notifications_none_rounded, label: 'Reminders', route: AppRoutes.reminders),
+      (icon: Icons.people_outline_rounded, label: 'Friends', route: AppRoutes.friends),
       (icon: Icons.import_export_rounded, label: 'Import and export', route: AppRoutes.importExport),
       (icon: Icons.settings_outlined, label: 'Settings', route: AppRoutes.settings),
       (icon: Icons.privacy_tip_outlined, label: 'Privacy policy', route: AppRoutes.privacy),

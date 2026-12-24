@@ -23,6 +23,26 @@ enum AppThemeSetting {
   }
 }
 
+enum HomeSection {
+  habits('Habits'),
+  money('Money'),
+  notes('Notes'),
+  reminders('Reminders');
+
+  const HomeSection(this.label);
+  final String label;
+
+  static List<HomeSection> parseOrder(Object? raw) {
+    final known = values.asNameMap();
+    return List.unmodifiable({
+      if (raw is List)
+        for (final name in raw)
+          if (known.containsKey(name)) known[name]!,
+      ...values,
+    });
+  }
+}
+
 /// User preferences stored inside users/{uid}.settings.
 class UserSettings {
   const UserSettings({
@@ -30,12 +50,16 @@ class UserSettings {
     this.themeMode = AppThemeSetting.dark,
     this.weekStartsOn = DateTime.monday,
     this.defaultAccountId,
+    this.homeOrder = HomeSection.values,
+    this.hideHomeDetails = false,
   });
 
   final String currency;
   final AppThemeSetting themeMode;
   final int weekStartsOn;
   final String? defaultAccountId;
+  final List<HomeSection> homeOrder;
+  final bool hideHomeDetails;
 
   factory UserSettings.fromMap(Map<String, dynamic>? map) {
     if (map == null) return const UserSettings();
@@ -46,12 +70,16 @@ class UserSettings {
       weekStartsOn: (rawWeekStart == DateTime.sunday)
           ? DateTime.sunday
           : DateTime.monday,
+      homeOrder: HomeSection.parseOrder(map['homeOrder']),
+      hideHomeDetails: map['hideHomeDetails'] == true,
       defaultAccountId: map['defaultAccountId'] as String?,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
+      'homeOrder': homeOrder.map((section) => section.name).toList(),
+      'hideHomeDetails': hideHomeDetails,
       'currency': currency,
       'themeMode': themeMode.name,
       'weekStartsOn': weekStartsOn,
@@ -64,8 +92,12 @@ class UserSettings {
     AppThemeSetting? themeMode,
     int? weekStartsOn,
     String? defaultAccountId,
+    List<HomeSection>? homeOrder,
+    bool? hideHomeDetails,
   }) {
     return UserSettings(
+      homeOrder: homeOrder ?? this.homeOrder,
+      hideHomeDetails: hideHomeDetails ?? this.hideHomeDetails,
       currency: currency ?? this.currency,
       themeMode: themeMode ?? this.themeMode,
       weekStartsOn: weekStartsOn ?? this.weekStartsOn,

@@ -73,14 +73,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const LoginScreen(),
       ),
       GoRoute(
-        path: AppRoutes.notes,
+        path: AppRoutes.friends,
         parentNavigatorKey: appRootNavigatorKey,
-        builder: (_, _) => const NotesScreen(),
+        builder: (_, _) => const FriendsTabView(),
       ),
       GoRoute(
-        path: AppRoutes.reminders,
+        path: AppRoutes.more,
         parentNavigatorKey: appRootNavigatorKey,
-        builder: (_, _) => const RemindersScreen(),
+        builder: (_, _) => const MoreScreen(),
       ),
       GoRoute(
         path: AppRoutes.fixReminders,
@@ -134,12 +134,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: AppRoutes.friends, builder: (_, _) => const FriendsTabView()),
+              GoRoute(path: AppRoutes.notes, builder: (_, _) => const NotesScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: AppRoutes.more, builder: (_, _) => const MoreScreen()),
+              GoRoute(path: AppRoutes.reminders, builder: (_, _) => const RemindersScreen()),
             ],
           ),
         ],

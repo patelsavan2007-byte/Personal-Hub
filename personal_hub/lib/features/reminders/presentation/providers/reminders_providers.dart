@@ -9,12 +9,11 @@ import 'package:personal_hub/features/reminders/data/reminder_scheduler_service.
 import 'package:personal_hub/features/reminders/data/reminders_repository.dart';
 import 'package:personal_hub/features/reminders/domain/reminder_scheduler_math.dart';
 
-final soundServiceProvider = Provider<SoundService>(
-  (ref) => SoundService(),
-);
+final soundServiceProvider = Provider<SoundService>((ref) => SoundService());
 
 final reminderSchedulerProvider = Provider<ReminderSchedulerService>(
-  (ref) => ReminderSchedulerService(soundService: ref.watch(soundServiceProvider)),
+  (ref) =>
+      ReminderSchedulerService(soundService: ref.watch(soundServiceProvider)),
 );
 
 final remindersRepositoryProvider = Provider<RemindersRepository>(
@@ -58,20 +57,28 @@ final reminderSyncEffectProvider = Provider<void>((ref) {
   }());
 });
 
-/// Next 3 enabled reminders ordered by their next fire time (for Home Dashboard).
-final upcomingRemindersProvider = Provider<List<Reminder>>((ref) {
-  final reminders = ref.watch(remindersStreamProvider).asData?.value ?? const [];
-  final now = DateTime.now();
-  final withNext = <({Reminder reminder, DateTime next})>[];
-  for (final r in reminders) {
-    final next = ReminderSchedulerMath.nextOccurrence(r, now);
-    if (next != null) {
-      withNext.add((reminder: r, next: next));
-    }
-  }
-  withNext.sort((a, b) => a.next.compareTo(b.next));
-  return withNext.take(3).map((e) => e.reminder).toList();
-});
+/// Keep the computed occurrence so recurring reminders show their next date.
+final nextReminderProvider =
+    Provider.autoDispose<({Reminder reminder, DateTime next})?>((ref) {
+      final reminders =
+          ref.watch(remindersStreamProvider).asData?.value ?? const [];
+      final now = DateTime.now();
+      ({Reminder reminder, DateTime next})? closest;
+      for (final reminder in reminders) {
+        final next = ReminderSchedulerMath.nextOccurrence(reminder, now);
+        if (next != null && (closest == null || next.isBefore(closest.next))) {
+          closest = (reminder: reminder, next: next);
+        }
+      }
+      if (closest != null) {
+        final timer = Timer(
+          closest.next.difference(now) + const Duration(seconds: 1),
+          ref.invalidateSelf,
+        );
+        ref.onDispose(timer.cancel);
+      }
+      return closest;
+    });
 
 class RemindersController extends AsyncNotifier<void> {
   @override
@@ -99,7 +106,9 @@ class RemindersController extends AsyncNotifier<void> {
     if (enabled) {
       await ref.read(reminderSchedulerProvider).requestPermissions();
     }
-    await ref.read(remindersRepositoryProvider).setEnabled(uid, reminder.id, enabled);
+    await ref
+        .read(remindersRepositoryProvider)
+        .setEnabled(uid, reminder.id, enabled);
   }
 
   Future<void> deleteReminder(String reminderId) async {

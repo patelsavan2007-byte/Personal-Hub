@@ -17,6 +17,8 @@ class AddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FloatingActionButton.extended(
+      // Several tab navigators keep their add buttons mounted together.
+      heroTag: null,
       onPressed: onPressed,
       elevation: 0,
       highlightElevation: 0,

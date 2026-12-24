@@ -1,9 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/constants/app_constants.dart';
-import 'package:personal_hub/core/constants/app_routes.dart';
 import 'package:personal_hub/core/errors/app_failure.dart';
 import 'package:personal_hub/core/theme/app_colors.dart';
 import 'package:personal_hub/core/utils/date_helpers.dart';
@@ -189,11 +187,6 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               padding: EdgeInsets.only(right: 4),
               child: Center(child: OfflineChip()),
             ),
-          IconButton(
-            tooltip: 'Reminders',
-            icon: const Icon(Icons.notifications_none_rounded),
-            onPressed: () => context.push(AppRoutes.reminders),
-          ),
           IconButton(
             tooltip: 'Add habit',
             icon: const Icon(Icons.add_rounded),

@@ -7,12 +7,12 @@ abstract final class AppRoutes {
   static const String home = '/home';
   static const String habits = '/habits';
   static const String money = '/money';
-  static const String friends = '/friends';
-  static const String more = '/more';
-
-  // Secondary screens pushed onto root navigator
   static const String notes = '/notes';
   static const String reminders = '/reminders';
+
+  // Secondary screens pushed onto root navigator
+  static const String friends = '/friends';
+  static const String more = '/more';
   static const String fixReminders = '/fix-reminders';
   static const String importExport = '/import-export';
   static const String settings = '/settings';

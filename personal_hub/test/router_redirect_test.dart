@@ -125,6 +125,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Savan'), findsOneWidget);
-    expect(find.text('Balance'), findsOneWidget);
+    expect(find.textContaining('Balance'), findsOneWidget);
   });
 }

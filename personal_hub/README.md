@@ -2,6 +2,10 @@
 
 Android-only Flutter application backed by Firebase Auth and Cloud Firestore with offline persistence.
 
+## Navigation
+
+Home, Habits, Money, Notes and Reminders have dedicated tabs. On Home, tap a section to open it or use its + button to create an entry. Use the sliders button to change the order of sections or hide previews. The More menu on Home contains Friends, settings, import and export, and app information.
+
 ## Features
 
 - Authentication: Google Sign-In or anonymous guest mode with in-place Google account linking.
