@@ -26,7 +26,14 @@ class RecordsTab extends ConsumerStatefulWidget {
 }
 
 class _RecordsTabState extends ConsumerState<RecordsTab> {
-  final _searchCtrl = TextEditingController();
+  late final TextEditingController _searchCtrl;
+  @override
+  void initState() {
+    super.initState();
+    _searchCtrl = TextEditingController(
+      text: ref.read(recordsFilterProvider).search,
+    );
+  }
 
   @override
   void dispose() {
@@ -40,7 +47,7 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
     List<MoneyCategory> categories,
   ) {
     final current = ref.read(recordsFilterProvider);
-    var type = current.type;
+
     var acctId = current.accountId;
     var catId = current.categoryId;
 
@@ -54,25 +61,19 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Filter records', style: Theme.of(ctx).textTheme.titleLarge),
-                const SizedBox(height: AppConstants.space12),
-                DropdownButtonFormField<TransactionType?>(
-                  initialValue: type,
-                  decoration: const InputDecoration(labelText: 'Type'),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
-                    ...TransactionType.values.map(
-                      (t) => DropdownMenuItem(value: t, child: Text(t.label)),
-                    ),
-                  ],
-                  onChanged: (v) => setSheet(() => type = v),
+                Text(
+                  'Filter records',
+                  style: Theme.of(ctx).textTheme.titleLarge,
                 ),
-                const SizedBox(height: AppConstants.space8),
+                const SizedBox(height: AppConstants.space12),
                 DropdownButtonFormField<String?>(
                   initialValue: acctId,
                   decoration: const InputDecoration(labelText: 'Account'),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All accounts')),
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('All accounts'),
+                    ),
                     ...accounts.map(
                       (a) => DropdownMenuItem(value: a.id, child: Text(a.name)),
                     ),
@@ -85,7 +86,9 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
                   decoration: const InputDecoration(labelText: 'Category'),
                   items: [
                     const DropdownMenuItem(
-                        value: null, child: Text('All categories')),
+                      value: null,
+                      child: Text('All categories'),
+                    ),
                     ...categories.map(
                       (c) => DropdownMenuItem(value: c.id, child: Text(c.name)),
                     ),
@@ -109,9 +112,10 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
                     Expanded(
                       child: FilledButton(
                         onPressed: () {
-                          ref.read(recordsFilterProvider.notifier).update(
+                          ref
+                              .read(recordsFilterProvider.notifier)
+                              .update(
                                 RecordsFilterState(
-                                  type: type,
                                   accountId: acctId,
                                   categoryId: catId,
                                   search: _searchCtrl.text.trim(),
@@ -137,16 +141,20 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
     final month = ref.watch(selectedMonthProvider);
     final summary = ref.watch(selectedMonthSummaryProvider);
     final txAsync = ref.watch(transactionsStreamProvider);
-    final accounts = ref.watch(accountsStreamProvider).asData?.value ?? const [];
-    final categories = ref.watch(categoriesStreamProvider).asData?.value ?? const [];
+    final accounts =
+        ref.watch(accountsStreamProvider).asData?.value ?? const [];
+    final categories =
+        (ref.watch(categoriesStreamProvider).asData?.value ?? const [])
+            .where((c) => c.type == TransactionType.expense)
+            .toList();
     final filter = ref.watch(recordsFilterProvider);
     final symbol = ref.watch(currencySymbolProvider);
 
-    final acctById = {for (final a in accounts) a.id: a};
-    final catById = {for (final c in categories) c.id: c};
-    final catByName = {
-      for (final c in categories) c.name.toLowerCase(): c,
+    final acctById = {
+      for (final a in [...accounts, ...spendingAccounts]) a.id: a,
     };
+    final catById = {for (final c in categories) c.id: c};
+    final catByName = {for (final c in categories) c.name.toLowerCase(): c};
 
     return Scaffold(
       body: Column(
@@ -156,7 +164,8 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
             onPrevious: () =>
                 ref.read(selectedMonthProvider.notifier).previousMonth(),
             onNext: () => ref.read(selectedMonthProvider.notifier).nextMonth(),
-            onFilter: () => _openFilterSheet(context, accounts, categories),
+            onFilter: () =>
+                _openFilterSheet(context, spendingAccounts, categories),
             filterActive: filter.hasActiveFilters,
           ),
           Padding(
@@ -184,31 +193,29 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
                   .update(filter.copyWith(search: q)),
             ),
           ),
-          SummaryRow(
-            currencySymbol: symbol,
-            items: [
-              SummaryItem(
-                label: 'EXPENSE',
-                paise: summary.spentPaise,
-                tone: AmountTone.expense,
-                showSign: summary.spentPaise > 0,
-              ),
-              SummaryItem(
-                label: 'INCOME',
-                paise: summary.incomePaise,
-                tone: AmountTone.income,
-                showSign: summary.incomePaise > 0,
-              ),
-              SummaryItem(
-                label: 'TOTAL',
-                paise: summary.netPaise,
-                tone: summary.netPaise >= 0
-                    ? AmountTone.income
-                    : AmountTone.expense,
-                showSign: summary.netPaise != 0,
-              ),
-            ],
-          ),
+          if (txAsync.hasValue)
+            SummaryRow(
+              currencySymbol: symbol,
+              items: [
+                SummaryItem(
+                  label: 'Spent',
+                  paise: summary.spentPaise,
+                  tone: AmountTone.expense,
+                ),
+                for (final account in spendingAccounts)
+                  SummaryItem(
+                    label: account.name,
+                    paise: summary.transactions
+                        .where(
+                          (tx) =>
+                              tx.type == TransactionType.expense &&
+                              tx.accountId == account.id,
+                        )
+                        .fold<int>(0, (sum, tx) => sum + tx.amountPaise),
+                    tone: AmountTone.neutral,
+                  ),
+              ],
+            ),
           const Divider(height: 1),
           Expanded(
             child: txAsync.when(
@@ -220,7 +227,7 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
               data: (_) {
                 final filtered = MoneyCalculator.filterTransactions(
                   summary.transactions,
-                  type: filter.type,
+                  type: TransactionType.expense,
                   accountId: filter.accountId,
                   categoryId: filter.categoryId,
                   search: filter.search,
@@ -230,8 +237,10 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
                     icon: Icons.receipt_long_outlined,
                     message: filter.hasActiveFilters
                         ? 'No records match your filters for this month.'
-                        : 'No records for ${DateHelpers.formatMonthYear(month)}.',
-                    actionLabel: filter.hasActiveFilters ? 'Clear filters' : 'Add record',
+                        : 'No expenses for ${DateHelpers.formatMonthYear(month)}.',
+                    actionLabel: filter.hasActiveFilters
+                        ? 'Clear filters'
+                        : 'Add expense',
                     onAction: () {
                       if (filter.hasActiveFilters) {
                         _searchCtrl.clear();
@@ -263,19 +272,13 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
                             children: [
                               Text(
                                 DateHelpers.formatDayHeader(g.date),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                               AmountText(
                                 paise: g.netPaise,
                                 currencySymbol: symbol,
-                                tone: g.netPaise > 0
-                                    ? AmountTone.income
-                                    : g.netPaise < 0
-                                        ? AmountTone.expense
-                                        : AmountTone.neutral,
+                                tone: AmountTone.expense,
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -285,13 +288,12 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
                           _TransactionRow(
                             tx: tx,
                             acct: acctById[tx.accountId],
-                            toAcct: tx.toAccountId != null
-                                ? acctById[tx.toAccountId!]
-                                : null,
-                            cat: catById[tx.categoryId] ??
+                            cat:
+                                catById[tx.categoryId] ??
                                 catByName[tx.categoryName.toLowerCase()],
                             symbol: symbol,
-                            onTap: () => openTransactionForm(context, transaction: tx),
+                            onTap: () =>
+                                openTransactionForm(context, transaction: tx),
                             onDelete: () async {
                               await ref
                                   .read(moneyControllerProvider.notifier)
@@ -320,7 +322,7 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
         ],
       ),
       floatingActionButton: AddButton(
-        label: 'Add',
+        label: 'Expense',
         onPressed: () => openTransactionForm(context),
       ),
     );
@@ -331,7 +333,6 @@ class _TransactionRow extends StatelessWidget {
   const _TransactionRow({
     required this.tx,
     required this.acct,
-    required this.toAcct,
     required this.cat,
     required this.symbol,
     required this.onTap,
@@ -340,7 +341,6 @@ class _TransactionRow extends StatelessWidget {
 
   final MoneyTransaction tx;
   final MoneyAccount? acct;
-  final MoneyAccount? toAcct;
   final MoneyCategory? cat;
   final String symbol;
   final VoidCallback onTap;
@@ -348,21 +348,6 @@ class _TransactionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTransfer = tx.type == TransactionType.transfer;
-    final title = isTransfer
-        ? '${acct?.name ?? 'Account'} to ${toAcct?.name ?? 'Account'}'
-        : tx.categoryName;
-    final signedPaise = tx.type == TransactionType.income
-        ? tx.amountPaise
-        : tx.type == TransactionType.expense
-            ? -tx.amountPaise
-            : tx.amountPaise;
-    final tone = tx.type == TransactionType.income
-        ? AmountTone.income
-        : tx.type == TransactionType.expense
-            ? AmountTone.expense
-            : AmountTone.neutral;
-
     return Dismissible(
       key: ValueKey(tx.id),
       direction: DismissDirection.endToStart,
@@ -388,12 +373,9 @@ class _TransactionRow extends StatelessWidget {
           child: Row(
             children: [
               CategoryBadge.fromKey(
-                iconKey: isTransfer
-                    ? 'swap_horiz'
-                    : (cat?.iconKey ?? 'category'),
-                colorValue: isTransfer
-                    ? AppColors.secondaryText(context).toARGB32()
-                    : (cat?.colorValue ?? AppColors.itemPalette[10].toARGB32()),
+                iconKey: cat?.iconKey ?? 'category',
+                colorValue:
+                    cat?.colorValue ?? AppColors.itemPalette[10].toARGB32(),
               ),
               const SizedBox(width: AppConstants.space12),
               Expanded(
@@ -401,7 +383,7 @@ class _TransactionRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      cat?.name ?? tx.categoryName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
@@ -409,7 +391,7 @@ class _TransactionRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        if (!isTransfer && acct != null) ...[
+                        if (acct != null) ...[
                           AccountBadge(
                             name: acct!.name,
                             iconKey: acct!.iconKey,
@@ -433,10 +415,10 @@ class _TransactionRow extends StatelessWidget {
               ),
               const SizedBox(width: AppConstants.space8),
               AmountText(
-                paise: signedPaise,
+                paise: tx.amountPaise,
                 currencySymbol: symbol,
-                tone: tone,
-                showSign: !isTransfer,
+                tone: AmountTone.expense,
+                showSign: true,
               ),
             ],
           ),

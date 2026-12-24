@@ -3,7 +3,7 @@ abstract final class AppRoutes {
   static const String splash = '/splash';
   static const String login = '/login';
 
-  // Bottom bar tabs (5 entries)
+  // Home launcher and full-screen tools
   static const String home = '/home';
   static const String habits = '/habits';
   static const String money = '/money';

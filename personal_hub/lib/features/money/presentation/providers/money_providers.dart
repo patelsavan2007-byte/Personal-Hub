@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:personal_hub/core/errors/app_failure.dart';
 import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
+import 'package:personal_hub/features/migration/domain/schema_v2_defaults.dart';
 import 'package:personal_hub/features/money/data/khatabook_importer.dart';
 import 'package:personal_hub/features/money/data/models/money_models.dart';
 import 'package:personal_hub/features/money/data/money_repository.dart';
@@ -16,8 +17,9 @@ final khatabookImporterProvider = Provider<KhatabookImporter>(
   (ref) => KhatabookImporter(ref.watch(firestoreProvider)),
 );
 
-final khatabookAutoImportProvider =
-    FutureProvider<KhatabookImportResult?>((ref) async {
+final khatabookAutoImportProvider = FutureProvider<KhatabookImportResult?>((
+  ref,
+) async {
   final user = ref.watch(authStateProvider).asData?.value;
   if (user == null) return null;
   if (user.email?.toLowerCase() != KhatabookImporter.targetOwnerEmail) {
@@ -32,13 +34,27 @@ final accountsStreamProvider = StreamProvider<List<MoneyAccount>>((ref) {
   return ref.watch(moneyRepositoryProvider).watchAccounts(uid);
 });
 
+// Fixed payment methods use the original IDs so historical records still match.
+const spendingAccounts = [
+  MoneyAccount(id: SchemaV2Defaults.cashAccountId, name: 'Cash'),
+  MoneyAccount(
+    id: SchemaV2Defaults.upiAccountId,
+    name: 'UPI',
+    type: AccountType.upi,
+    iconKey: 'qr_code',
+    colorValue: SchemaV2Defaults.defaultTeal,
+  ),
+];
+
 final categoriesStreamProvider = StreamProvider<List<MoneyCategory>>((ref) {
   final uid = ref.watch(currentUserIdProvider);
   if (uid == null) return Stream.value(const []);
   return ref.watch(moneyRepositoryProvider).watchCategories(uid);
 });
 
-final transactionsStreamProvider = StreamProvider<List<MoneyTransaction>>((ref) {
+final transactionsStreamProvider = StreamProvider<List<MoneyTransaction>>((
+  ref,
+) {
   final uid = ref.watch(currentUserIdProvider);
   if (uid == null) return Stream.value(const []);
   return ref.watch(moneyRepositoryProvider).watchTransactions(uid);
@@ -75,7 +91,10 @@ class RecordsFilterState {
   final String search;
 
   bool get hasActiveFilters =>
-      type != null || accountId != null || categoryId != null || search.isNotEmpty;
+      type != null ||
+      accountId != null ||
+      categoryId != null ||
+      search.isNotEmpty;
 
   RecordsFilterState copyWith({
     TransactionType? type,
@@ -105,10 +124,10 @@ class RecordsFilterNotifier extends Notifier<RecordsFilterState> {
 
 final recordsFilterProvider =
     NotifierProvider<RecordsFilterNotifier, RecordsFilterState>(
-  RecordsFilterNotifier.new,
-);
+      RecordsFilterNotifier.new,
+    );
 
-/// Active Money top tab index (0=Records, 1=Analysis, 2=Budgets, 3=Accounts, 4=Categories).
+/// Active Money top tab index (0=Records, 1=Friends, 2=Analysis, 3=Categories).
 class MoneyTabIndexNotifier extends Notifier<int> {
   @override
   int build() => 0;
@@ -215,14 +234,23 @@ class MoneyController extends AsyncNotifier<void> {
     return false;
   }
 
-  Future<AppFailure?> saveCategory(MoneyCategory category) async {
+  Future<({String? id, AppFailure? error})> saveCategory(
+    MoneyCategory category,
+  ) async {
     final uid = ref.read(currentUserIdProvider);
-    if (uid == null) return const AppFailure(message: 'Please sign in first.');
+    if (uid == null) {
+      return (
+        id: null,
+        error: const AppFailure(message: 'Please sign in first.'),
+      );
+    }
     try {
-      await ref.read(moneyRepositoryProvider).saveCategory(uid, category);
-      return null;
+      final id = await ref
+          .read(moneyRepositoryProvider)
+          .saveCategory(uid, category);
+      return (id: id, error: null);
     } catch (e) {
-      return FailureMapper.fromException(e);
+      return (id: null, error: FailureMapper.fromException(e));
     }
   }
 

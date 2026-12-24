@@ -44,10 +44,7 @@ class SettingsScreen extends ConsumerWidget {
     final profile = ref.watch(userProfileProvider).asData?.value;
     final settings = ref.watch(userSettingsProvider);
     final isGuest = ref.watch(isGuestProvider);
-    final accounts = (ref.watch(accountsStreamProvider).asData?.value ?? const [])
-        .where((a) => !a.archived)
-        .toList();
-
+    const accounts = spendingAccounts;
     final displayName = isGuest ? 'Guest' : (profile?.displayName ?? 'User');
     final email = isGuest ? 'Anonymous guest session' : (profile?.email ?? '');
 

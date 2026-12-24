@@ -4,13 +4,13 @@ Android-only Flutter application backed by Firebase Auth and Cloud Firestore wit
 
 ## Navigation
 
-Home, Habits, Money, Notes and Reminders have dedicated tabs. On Home, tap a section to open it or use its + button to create an entry. Use the sliders button to change the order of sections or hide previews. The More menu on Home contains Friends, settings, import and export, and app information.
+Tap a Home tile to open Habits, Money, Notes, Reminders or Friends. Back returns to Home. Press Back twice within two seconds on Home to exit. Use the sliders to reorder the four main tiles or hide previews. More contains account settings, import and export, and app information.
 
 ## Features
 
 - Authentication: Google Sign-In or anonymous guest mode with in-place Google account linking.
 - Habits: Compact table tracking (5 or 7 days), yes/no and measurable habits, recency-weighted score, line/bar charts, calendar grid, best streaks, and frequency matrix.
-- Money: Records, analysis donut chart, monthly and category budgets, accounts, transfers, categories, and a rational integer-paise calculator keypad.
+- Money: Track monthly spending by Cash and UPI, review category breakdowns and customize expense categories. Open Friends from Money or the Home balance summary to track what you gave or took.
 - Friends: Party ledger list, net balances, running balance statement CSV export, settlement validation, and reminder text sharing.
 - Notes: Flat list and bordered grid views, checklist mode, strip colors, pin/archive, and debounced autosave.
 - Reminders: Notification, ringtone, and alarm modes, device sound picker and preview via native Android MethodChannel, weekly/daily repeat, and permission helper screen.

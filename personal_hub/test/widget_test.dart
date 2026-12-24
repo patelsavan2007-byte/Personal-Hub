@@ -1,12 +1,16 @@
 import 'dart:ui';
 
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart' show SystemChannels;
+import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:personal_hub/app.dart';
 import 'package:personal_hub/features/auth/data/auth_repository.dart';
 import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
+import 'package:personal_hub/features/friends/data/friends_repository.dart';
 import 'package:personal_hub/features/friends/presentation/providers/friends_providers.dart';
 import 'package:personal_hub/features/habits/presentation/providers/habits_providers.dart';
 import 'package:personal_hub/features/money/presentation/providers/money_providers.dart';
@@ -72,7 +76,7 @@ void main() {
   );
 
   testWidgets(
-    'Home shortcuts, primary tabs and secondary tools are accessible',
+    'Launcher opens single screens, tracks friend payments and handles Back',
     (tester) async {
       final repository = _FakeSettingsRepository();
       await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -102,9 +106,8 @@ void main() {
             transactionsStreamProvider.overrideWith(
               (_) => Stream.value(const []),
             ),
-            friendsStreamProvider.overrideWith((_) => Stream.value(const [])),
-            friendEntriesStreamProvider.overrideWith(
-              (_) => Stream.value(const []),
+            friendsRepositoryProvider.overrideWithValue(
+              FirestoreFriendsRepository(FakeFirebaseFirestore()),
             ),
             notesStreamProvider.overrideWith((_) => Stream.value(const [])),
             remindersStreamProvider.overrideWith((_) => Stream.value(const [])),
@@ -115,22 +118,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Home'), findsOneWidget);
       for (final label in ['Habits', 'Money', 'Notes', 'Reminders']) {
-        expect(find.text(label), findsNWidgets(2));
+        expect(find.text(label), findsOneWidget);
       }
-      for (final action in [
-        'Add habit',
-        'Add transaction',
-        'Add note',
-        'Add reminder',
-      ]) {
-        expect(find.byTooltip(action), findsOneWidget);
-      }
-      await tester.tap(find.byTooltip('Add habit'));
+      expect(find.text('You will get'), findsOneWidget);
+      expect(find.text('You will give'), findsOneWidget);
+      await tester.tap(find.text('Friends'));
       await tester.pumpAndSettle();
-      expect(find.text('New habit type'), findsOneWidget);
-      await tester.binding.handlePopRoute();
+      expect(find.text('No friends added yet.'), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Customize Home'));
       await tester.pumpAndSettle();
@@ -160,33 +156,119 @@ void main() {
         findsOneWidget,
       );
 
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Customize Home'), findsOneWidget);
       await tester.tap(find.text('Money').last);
       await tester.pumpAndSettle();
       expect(find.text('Records'), findsOneWidget);
       expect(find.text('Analysis'), findsOneWidget);
-      expect(find.text('Budgets'), findsOneWidget);
-      expect(find.text('Accounts'), findsOneWidget);
+      expect(find.text('Budgets'), findsNothing);
+      expect(find.text('Accounts'), findsNothing);
+      expect(find.text('Spent'), findsOneWidget);
+      expect(find.text('Cash'), findsOneWidget);
+      expect(find.text('UPI'), findsOneWidget);
+      expect(find.text('INCOME'), findsNothing);
+      await tester.tap(find.text('Expense'));
+      await tester.pumpAndSettle();
+      expect(find.text('Income'), findsNothing);
+      expect(find.text('Transfer'), findsNothing);
+      expect(find.text('Cash'), findsOneWidget);
+      await tester.tap(find.text('UPI'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Friends'));
+      await tester.pumpAndSettle();
+      expect(find.text('You will get'), findsOneWidget);
+      expect(find.text('You will give'), findsOneWidget);
+      await tester.tap(find.text('Analysis'));
+      await tester.pumpAndSettle();
+      expect(find.text('Income overview'), findsNothing);
+      expect(find.text('No expenses for this month.'), findsOneWidget);
       expect(find.text('Categories'), findsOneWidget);
 
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Customize Home'), findsOneWidget);
       await tester.tap(find.text('Notes').last);
       await tester.pumpAndSettle();
       expect(find.text('No notes yet'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Customize Home'), findsOneWidget);
       await tester.tap(find.text('Reminders').last);
       await tester.pumpAndSettle();
       expect(find.text('No reminders scheduled.'), findsOneWidget);
-      await tester.tap(find.text('Home'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(find.byTooltip('Customize Home'), findsOneWidget);
+
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Friends'));
       await tester.pumpAndSettle();
       expect(find.text('No friends added yet.'), findsOneWidget);
+      await tester.tap(find.text('Add friend').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText).last, '999');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Import and export'), findsOneWidget);
       expect(find.text('Privacy policy'), findsOneWidget);
       expect(find.text('Terms and conditions'), findsOneWidget);
       expect(find.text('About'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      Future<void> tapLabel(String label) async {
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      await tapLabel('Friends');
+      await tapLabel('Add friend');
+      await tester.enterText(find.byType(EditableText).at(1), 'Sam');
+      await tapLabel('Add');
+      await tapLabel('Sam');
+      await tester.tap(find.byTooltip('Edit friend'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText).first, 'Alex');
+      await tapLabel('Save');
+      expect(find.text('Alex'), findsOneWidget);
+      await tapLabel('I gave');
+      await tester.enterText(find.byType(EditableText).first, '120');
+      await tester.enterText(find.byType(EditableText).last, 'Lunch');
+      await tapLabel('Save');
+      expect(find.text('Owes you'), findsOneWidget);
+      await tapLabel('Lunch');
+      await tester.enterText(find.byType(EditableText).first, '100');
+      await tapLabel('Save');
+      await tapLabel('Settle up');
+      await tapLabel('Record');
+      expect(find.text('Settled'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      var exits = 0;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemNavigator.pop') exits++;
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('Press back again to exit'), findsOneWidget);
+      expect(exits, 0);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(exits, 1);
     },
   );
 }

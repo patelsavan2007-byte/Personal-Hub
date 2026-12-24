@@ -23,7 +23,8 @@ enum _FriendSort { amount, recent, name }
 
 /// Friends ledger parties list screen matching Design System V2.
 class FriendsTabView extends ConsumerStatefulWidget {
-  const FriendsTabView({super.key});
+  const FriendsTabView({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   ConsumerState<FriendsTabView> createState() => _FriendsTabViewState();
@@ -41,17 +42,19 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
   }
 
   Future<void> _showAddFriendDialog() async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
+    var name = '';
+    var phone = '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Add friend'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: nameCtrl,
+            TextFormField(
+              initialValue: name,
+              onChanged: (value) => name = value,
               autofocus: true,
               maxLength: 120,
               textCapitalization: TextCapitalization.words,
@@ -61,8 +64,9 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
               ),
             ),
             const SizedBox(height: AppConstants.space12),
-            TextField(
-              controller: phoneCtrl,
+            TextFormField(
+              initialValue: phone,
+              onChanged: (value) => phone = value,
               maxLength: 40,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
@@ -79,7 +83,7 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
           ),
           FilledButton(
             onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) return;
+              if (name.trim().isEmpty) return;
               Navigator.of(ctx).pop(true);
             },
             child: const Text('Add'),
@@ -87,18 +91,13 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
         ],
       ),
     );
-    final name = nameCtrl.text.trim();
-    final phone = phoneCtrl.text.trim();
-    nameCtrl.dispose();
-    phoneCtrl.dispose();
-    if (ok != true || name.isEmpty) return;
+    if (!mounted || ok != true || name.trim().isEmpty) return;
     final err = await ref
         .read(friendsControllerProvider.notifier)
-        .addFriend(name, phone: phone);
+        .addFriend(name.trim(), phone: phone.trim());
     if (err != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     }
   }
 
@@ -112,38 +111,18 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
     final query = _searchCtrl.text.trim().toLowerCase();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Friends'),
-        actions: [
-          if (isOffline)
-            const Padding(
-              padding: EdgeInsets.only(right: 4),
-              child: Center(child: OfflineChip()),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text('Friends'),
+              actions: [
+                if (isOffline)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Center(child: OfflineChip()),
+                  ),
+              ],
             ),
-          PopupMenuButton<_FriendSort>(
-            tooltip: 'Sort',
-            icon: const Icon(Icons.sort_rounded),
-            onSelected: (v) => setState(() => _sort = v),
-            itemBuilder: (_) => [
-              CheckedPopupMenuItem(
-                value: _FriendSort.amount,
-                checked: _sort == _FriendSort.amount,
-                child: const Text('Largest balance'),
-              ),
-              CheckedPopupMenuItem(
-                value: _FriendSort.recent,
-                checked: _sort == _FriendSort.recent,
-                child: const Text('Most recent'),
-              ),
-              CheckedPopupMenuItem(
-                value: _FriendSort.name,
-                checked: _sort == _FriendSort.name,
-                child: const Text('Name'),
-              ),
-            ],
-          ),
-        ],
-      ),
       body: Column(
         children: [
           Padding(
@@ -166,23 +145,51 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Search friends',
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                isDense: true,
-                suffixIcon: query.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() {});
-                        },
-                      )
-                    : null,
-              ),
-              onChanged: (_) => setState(() {}),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'Search friends',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      isDense: true,
+                      suffixIcon: query.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() {});
+                              },
+                            )
+                          : null,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                PopupMenuButton<_FriendSort>(
+                  tooltip: 'Sort',
+                  icon: const Icon(Icons.sort_rounded),
+                  onSelected: (v) => setState(() => _sort = v),
+                  itemBuilder: (_) => [
+                    CheckedPopupMenuItem(
+                      value: _FriendSort.amount,
+                      checked: _sort == _FriendSort.amount,
+                      child: const Text('Largest balance'),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: _FriendSort.recent,
+                      checked: _sort == _FriendSort.recent,
+                      child: const Text('Most recent'),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: _FriendSort.name,
+                      checked: _sort == _FriendSort.name,
+                      child: const Text('Name'),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           Padding(
@@ -241,17 +248,21 @@ class _FriendsTabViewState extends ConsumerState<FriendsTabView> {
                 list.sort((a, b) {
                   switch (_sort) {
                     case _FriendSort.amount:
-                      return (netById[b.id] ?? 0)
-                          .abs()
-                          .compareTo((netById[a.id] ?? 0).abs());
+                      return (netById[b.id] ?? 0).abs().compareTo(
+                        (netById[a.id] ?? 0).abs(),
+                      );
                     case _FriendSort.recent:
-                      final ta = a.lastActivityAt ??
+                      final ta =
+                          a.lastActivityAt ??
                           DateTime.fromMillisecondsSinceEpoch(0);
-                      final tb = b.lastActivityAt ??
+                      final tb =
+                          b.lastActivityAt ??
                           DateTime.fromMillisecondsSinceEpoch(0);
                       return tb.compareTo(ta);
                     case _FriendSort.name:
-                      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+                      return a.name.toLowerCase().compareTo(
+                        b.name.toLowerCase(),
+                      );
                   }
                 });
 
@@ -305,13 +316,13 @@ class _FriendRow extends StatelessWidget {
     final tone = netPaise > 0
         ? AmountTone.income
         : netPaise < 0
-            ? AmountTone.expense
-            : AmountTone.neutral;
+        ? AmountTone.expense
+        : AmountTone.neutral;
     final statusLabel = netPaise > 0
         ? 'owes you'
         : netPaise < 0
-            ? 'you owe'
-            : 'settled';
+        ? 'you owe'
+        : 'settled';
 
     return InkWell(
       onTap: onTap,
@@ -367,12 +378,12 @@ class _FriendRow extends StatelessWidget {
                 Text(
                   statusLabel,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: netPaise > 0
-                            ? AppColors.income(context)
-                            : netPaise < 0
-                                ? AppColors.expense(context)
-                                : null,
-                      ),
+                    color: netPaise > 0
+                        ? AppColors.income(context)
+                        : netPaise < 0
+                        ? AppColors.expense(context)
+                        : null,
+                  ),
                 ),
               ],
             ),

@@ -82,6 +82,7 @@ class FirestoreUserBootstrapRepository implements UserBootstrapRepository {
     });
 
     for (final acct in SchemaV2Defaults.defaultAccounts) {
+      if (acct['id'] == SchemaV2Defaults.bankAccountId) continue;
       final ref = userRef.collection('accounts').doc(acct['id']! as String);
       batch.set(ref, {
         'name': acct['name'],
@@ -96,6 +97,7 @@ class FirestoreUserBootstrapRepository implements UserBootstrapRepository {
     }
 
     for (final cat in SchemaV2Defaults.defaultCategories) {
+      if (cat['type'] != 'expense') continue;
       final iconKey = cat['iconKey']! as String;
       final ref = userRef.collection('categories').doc(cat['id']! as String);
       batch.set(ref, {

@@ -66,32 +66,34 @@ class FriendDetailScreen extends ConsumerWidget {
     required FriendEntryType initialType,
     FriendEntry? existing,
   }) async {
-    final amtCtrl = TextEditingController(
-      text: existing != null
-          ? MoneyHelpers.toInputString(existing.amountPaise)
-          : '',
-    );
-    final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    var amount = existing == null
+        ? ''
+        : MoneyHelpers.toInputString(existing.amountPaise);
+    var note = existing?.note ?? '';
     var date = existing?.date ?? DateTime.now();
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
+          scrollable: true,
           title: Text(existing == null ? initialType.label : 'Edit entry'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: amtCtrl,
+              TextFormField(
+                initialValue: amount,
+                onChanged: (value) => amount = value,
                 autofocus: true,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(labelText: 'Amount (Rs)'),
               ),
               const SizedBox(height: AppConstants.space8),
-              TextField(
-                controller: noteCtrl,
+              TextFormField(
+                initialValue: note,
+                onChanged: (value) => note = value,
                 maxLength: 500,
                 decoration: const InputDecoration(
                   labelText: 'Note (optional)',
@@ -109,7 +111,7 @@ class FriendDetailScreen extends ConsumerWidget {
                       firstDate: DateTime(2000),
                       lastDate: DateTime(2100),
                     );
-                    if (picked != null) {
+                    if (ctx.mounted && picked != null) {
                       setState(() {
                         date = DateTime(
                           picked.year,
@@ -147,7 +149,7 @@ class FriendDetailScreen extends ConsumerWidget {
             ),
             FilledButton(
               onPressed: () {
-                final paise = MoneyHelpers.parseRupeesToPaise(amtCtrl.text.trim());
+                final paise = MoneyHelpers.parseRupeesToPaise(amount.trim());
                 if (paise == null || paise <= 0) return;
                 Navigator.of(ctx).pop(true);
               },
@@ -157,25 +159,25 @@ class FriendDetailScreen extends ConsumerWidget {
         ),
       ),
     );
-    final amtPaise = MoneyHelpers.parseRupeesToPaise(amtCtrl.text.trim());
-    final note = noteCtrl.text.trim();
-    amtCtrl.dispose();
-    noteCtrl.dispose();
-    if (ok != true || amtPaise == null || amtPaise <= 0) return;
+    final amtPaise = MoneyHelpers.parseRupeesToPaise(amount.trim());
+    if (!context.mounted || ok != true || amtPaise == null || amtPaise <= 0) {
+      return;
+    }
 
     final entry = FriendEntry(
       id: existing?.id ?? '',
       friendId: friendId,
       type: existing?.type ?? initialType,
       amountPaise: amtPaise,
-      note: note,
+      note: note.trim(),
       date: date,
     );
-    final err = await ref.read(friendsControllerProvider.notifier).saveEntry(entry);
+    final err = await ref
+        .read(friendsControllerProvider.notifier)
+        .saveEntry(entry);
     if (err != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
     } else {
       await HapticFeedback.lightImpact();
     }
@@ -189,15 +191,15 @@ class FriendDetailScreen extends ConsumerWidget {
     String symbol,
   ) async {
     if (netPaise == 0) return;
-    final ctrl = TextEditingController(
-      text: MoneyHelpers.toInputString(netPaise.abs()),
-    );
+    var amount = MoneyHelpers.toInputString(netPaise.abs());
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Settle up'),
-        content: TextField(
-          controller: ctrl,
+        content: TextFormField(
+          initialValue: amount,
+          onChanged: (value) => amount = value,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
@@ -220,9 +222,8 @@ class FriendDetailScreen extends ConsumerWidget {
         ],
       ),
     );
-    final rawPaise = MoneyHelpers.parseRupeesToPaise(ctrl.text.trim()) ?? 0;
-    ctrl.dispose();
-    if (ok != true) return;
+    final rawPaise = MoneyHelpers.parseRupeesToPaise(amount.trim()) ?? 0;
+    if (!context.mounted || ok != true) return;
 
     final validation = FriendCalculator.validateSettlement(
       currentNetPaise: netPaise,
@@ -237,7 +238,9 @@ class FriendDetailScreen extends ConsumerWidget {
       return;
     }
 
-    await ref.read(friendsControllerProvider.notifier).addEntry(
+    await ref
+        .read(friendsControllerProvider.notifier)
+        .addEntry(
           FriendEntry(
             id: '',
             friendId: friend.id,
@@ -255,23 +258,29 @@ class FriendDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     Friend friend,
   ) async {
-    final nameCtrl = TextEditingController(text: friend.name);
-    final phoneCtrl = TextEditingController(text: friend.phone);
+    var name = friend.name;
+    var phone = friend.phone;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Edit friend'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: nameCtrl,
+            TextFormField(
+              initialValue: name,
+              onChanged: (value) => name = value,
               maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Name', counterText: ''),
+              decoration: const InputDecoration(
+                labelText: 'Name',
+                counterText: '',
+              ),
             ),
             const SizedBox(height: AppConstants.space8),
-            TextField(
-              controller: phoneCtrl,
+            TextFormField(
+              initialValue: phone,
+              onChanged: (value) => phone = value,
               maxLength: 40,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
@@ -293,14 +302,10 @@ class FriendDetailScreen extends ConsumerWidget {
         ],
       ),
     );
-    final name = nameCtrl.text.trim();
-    final phone = phoneCtrl.text.trim();
-    nameCtrl.dispose();
-    phoneCtrl.dispose();
-    if (ok != true || name.isEmpty) return;
+    if (!context.mounted || ok != true || name.trim().isEmpty) return;
     await ref
         .read(friendsControllerProvider.notifier)
-        .updateFriend(friend.copyWith(name: name, phone: phone));
+        .updateFriend(friend.copyWith(name: name.trim(), phone: phone.trim()));
   }
 
   @override
@@ -315,8 +320,9 @@ class FriendDetailScreen extends ConsumerWidget {
     }
 
     final entries = ref.watch(friendEntriesByIdProvider)[friend.id] ?? const [];
-    final runningRows =
-        FriendCalculator.computeRunningBalances(entries).reversed.toList();
+    final runningRows = FriendCalculator.computeRunningBalances(entries)
+        .reversed
+        .toList();
     final netPaise = FriendCalculator.computeNetBalancePaise(entries);
     final symbol = ref.watch(currencySymbolProvider);
 
@@ -372,8 +378,8 @@ class FriendDetailScreen extends ConsumerWidget {
                         netPaise > 0
                             ? 'Owes you'
                             : netPaise < 0
-                                ? 'You owe'
-                                : 'Settled',
+                            ? 'You owe'
+                            : 'Settled',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 4),
@@ -383,8 +389,8 @@ class FriendDetailScreen extends ConsumerWidget {
                         tone: netPaise > 0
                             ? AmountTone.income
                             : netPaise < 0
-                                ? AmountTone.expense
-                                : AmountTone.neutral,
+                            ? AmountTone.expense
+                            : AmountTone.neutral,
                         style: Theme.of(context).textTheme.displaySmall,
                       ),
                     ],
@@ -410,7 +416,8 @@ class FriendDetailScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _exportStatement(context, friend, entries),
+                        onPressed: () =>
+                            _exportStatement(context, friend, entries),
                         child: const Text('Statement'),
                       ),
                     ),
@@ -420,7 +427,12 @@ class FriendDetailScreen extends ConsumerWidget {
                         onPressed: netPaise == 0
                             ? null
                             : () => _showSettleUpDialog(
-                                context, ref, friend, netPaise, symbol),
+                                context,
+                                ref,
+                                friend,
+                                netPaise,
+                                symbol,
+                              ),
                         child: const Text('Settle up'),
                       ),
                     ),
@@ -434,9 +446,28 @@ class FriendDetailScreen extends ConsumerWidget {
             color: AppColors.raised(context),
             child: const Row(
               children: [
-                Expanded(child: Text('ENTRY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-                SizedBox(width: 84, child: Text('YOU GAVE', textAlign: TextAlign.end, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-                SizedBox(width: 84, child: Text('YOU GOT', textAlign: TextAlign.end, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+                Expanded(
+                  child: Text(
+                    'ENTRY',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                SizedBox(
+                  width: 84,
+                  child: Text(
+                    'YOU GAVE',
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                SizedBox(
+                  width: 84,
+                  child: Text(
+                    'YOU GOT',
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ],
             ),
           ),
@@ -498,7 +529,7 @@ class FriendDetailScreen extends ConsumerWidget {
                                           .bodySmall
                                           ?.copyWith(
                                             fontFeatures: const [
-                                              FontFeature.tabularFigures()
+                                              FontFeature.tabularFigures(),
                                             ],
                                           ),
                                     ),

@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/constants/app_routes.dart';
-import 'package:personal_hub/core/widgets/main_shell.dart';
 import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
 import 'package:personal_hub/features/auth/presentation/screens/login_screen.dart';
 import 'package:personal_hub/features/auth/presentation/screens/splash_screen.dart';
@@ -21,7 +20,8 @@ import 'package:personal_hub/features/reminders/presentation/screens/reminders_s
 import 'package:personal_hub/features/settings/presentation/screens/settings_screen.dart';
 
 /// Root navigator key shared with global alarm screen listener.
-final GlobalKey<NavigatorState> appRootNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> appRootNavigatorKey =
+    GlobalKey<NavigatorState>();
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   _RouterRefreshNotifier(Ref ref) {
@@ -64,14 +64,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       );
     },
     routes: [
-      GoRoute(
-        path: AppRoutes.splash,
-        builder: (_, _) => const SplashScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.login,
-        builder: (_, _) => const LoginScreen(),
-      ),
+      GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: AppRoutes.friends,
         parentNavigatorKey: appRootNavigatorKey,
@@ -112,37 +106,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: appRootNavigatorKey,
         builder: (_, _) => const AboutScreen(),
       ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return MainShell(navigationShell: navigationShell);
-        },
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: AppRoutes.habits, builder: (_, _) => const HabitsScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: AppRoutes.money, builder: (_, _) => const MoneyScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: AppRoutes.notes, builder: (_, _) => const NotesScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: AppRoutes.reminders, builder: (_, _) => const RemindersScreen()),
-            ],
-          ),
-        ],
+      GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
+      GoRoute(path: AppRoutes.habits, builder: (_, _) => const HabitsScreen()),
+      GoRoute(path: AppRoutes.money, builder: (_, _) => const MoneyScreen()),
+      GoRoute(path: AppRoutes.notes, builder: (_, _) => const NotesScreen()),
+      GoRoute(
+        path: AppRoutes.reminders,
+        builder: (_, _) => const RemindersScreen(),
       ),
     ],
   );

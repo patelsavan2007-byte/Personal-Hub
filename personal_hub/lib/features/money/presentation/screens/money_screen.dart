@@ -2,16 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:personal_hub/core/widgets/offline_chip.dart';
 import 'package:personal_hub/features/auth/presentation/providers/auth_providers.dart';
+import 'package:personal_hub/features/friends/presentation/screens/friends_tab_view.dart';
 import 'package:personal_hub/features/money/data/khatabook_importer.dart';
 import 'package:personal_hub/features/money/presentation/providers/money_providers.dart';
-import 'package:personal_hub/features/money/presentation/widgets/accounts_tab.dart';
 import 'package:personal_hub/features/money/presentation/widgets/analysis_tab.dart';
-import 'package:personal_hub/features/money/presentation/widgets/budgets_tab.dart';
 import 'package:personal_hub/features/money/presentation/widgets/categories_tab.dart';
 import 'package:personal_hub/features/money/presentation/widgets/records_tab.dart';
 import 'package:personal_hub/features/settings/presentation/providers/settings_providers.dart';
 
-/// Money workspace with 5 top scrollable tabs: Records, Analysis, Budgets, Accounts, Categories.
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
 
@@ -27,7 +25,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 5,
+      length: 4,
       vsync: this,
       initialIndex: ref.read(moneyTabIndexProvider),
     );
@@ -46,10 +44,11 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
 
   @override
   Widget build(BuildContext context) {
-    final activeIndex = ref.watch(moneyTabIndexProvider);
-    if (_tabController.index != activeIndex) {
-      _tabController.animateTo(activeIndex);
-    }
+    ref.listen(moneyTabIndexProvider, (_, activeIndex) {
+      if (_tabController.index != activeIndex) {
+        _tabController.animateTo(activeIndex);
+      }
+    });
 
     final user = ref.watch(authStateProvider).asData?.value;
     final isOwnerEmail =
@@ -97,9 +96,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(text: 'Records'),
+            Tab(text: 'Friends'),
             Tab(text: 'Analysis'),
-            Tab(text: 'Budgets'),
-            Tab(text: 'Accounts'),
             Tab(text: 'Categories'),
           ],
         ),
@@ -108,9 +106,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         controller: _tabController,
         children: const [
           RecordsTab(),
+          FriendsTabView(embedded: true),
           AnalysisTab(),
-          BudgetsTab(),
-          AccountsTab(),
           CategoriesTab(),
         ],
       ),

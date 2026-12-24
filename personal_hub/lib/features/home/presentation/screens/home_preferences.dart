@@ -54,7 +54,7 @@ Future<void> customizeHome(BuildContext context, WidgetRef ref) async {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Hide previews'),
                 subtitle: const Text(
-                  'Only show section names and add buttons on Home.',
+                  'Hide amounts and personal details on Home.',
                 ),
                 value: hidden,
                 onChanged: (value) => update(() => hidden = value),
